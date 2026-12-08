@@ -12,7 +12,8 @@ import { articleContentBlocks, articleContentSegments } from '@/lib/article-link
 import { createArticleLeadSource, resolveArticleNeighborhood } from '@/lib/article-origin';
 import { alphaAssetPath } from '@/lib/public-path';
 import { relatedProjectsForArticle } from '@/lib/related-projects';
-import { createMetadata } from '@/lib/seo';
+import { JsonLd } from '@/components/JsonLd';
+import { articleJsonLd, breadcrumbJsonLd, createMetadata } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 
@@ -152,6 +153,24 @@ export default async function ArticlePage({ params }: PageProps) {
     <>
       <Header />
       <TrackArticleView articleSlug={article.slug} />
+      <JsonLd
+        data={articleJsonLd({
+          title: article.title,
+          slug: article.slug,
+          description: article.seoDescription,
+          excerpt: article.excerpt,
+          heroImage: article.heroImage,
+          publishedAt: article.publishedAt,
+          updatedAt: article.updatedAt,
+        })}
+      />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: 'Início', path: '/' },
+          { name: 'Conteúdos', path: '/artigos' },
+          { name: article.title, path: `/artigos/${article.slug}` },
+        ])}
+      />
 
       <main>
         <section className="collections-hero">

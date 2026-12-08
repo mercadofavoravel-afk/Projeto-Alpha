@@ -91,3 +91,68 @@ export function projectJsonLd(project: ProjectSchemaInput) {
     },
   };
 }
+
+type ArticleSchemaInput = {
+  title: string;
+  slug: string;
+  description?: string | null;
+  excerpt?: string | null;
+  heroImage?: string | null;
+  publishedAt: Date | null;
+  updatedAt: Date;
+};
+
+export function articleJsonLd(article: ArticleSchemaInput) {
+  const image = article.heroImage
+    ? /^https?:\/\//.test(article.heroImage)
+      ? article.heroImage
+      : buildCanonical(article.heroImage)
+    : undefined;
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: article.title,
+    description: article.description || article.excerpt || undefined,
+    ...(image ? { image } : {}),
+    ...(article.publishedAt ? { datePublished: article.publishedAt.toISOString() } : {}),
+    dateModified: article.updatedAt.toISOString(),
+    author: {
+      '@type': 'RealEstateAgent',
+      name: siteConfig.name,
+      url: buildCanonical('/'),
+    },
+    publisher: {
+      '@type': 'RealEstateAgent',
+      name: siteConfig.name,
+      url: buildCanonical('/'),
+    },
+    mainEntityOfPage: {
+      '@type': 'WebPage',
+      '@id': buildCanonical(`/artigos/${article.slug}`),
+    },
+  };
+}
+
+export type FaqItem = {
+  question: string;
+  answer: string;
+};
+
+// Suporte a FAQPage pronto para uso quando o modelo de artigo passar a ter
+// perguntas e respostas. Hoje o modelo Article não tem campo de FAQ, então
+// nenhum FAQPage é emitido — nenhuma pergunta é inventada.
+export function faqJsonLd(faqs: FaqItem[]) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((faq) => ({
+      '@type': 'Question',
+      name: faq.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: faq.answer,
+      },
+    })),
+  };
+}

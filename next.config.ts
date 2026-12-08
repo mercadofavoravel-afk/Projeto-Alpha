@@ -22,6 +22,15 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   basePath: getBasePath(),
   images: { unoptimized: true },
+  async redirects() {
+    return [
+      {
+        source: '/sobre',
+        destination: '/quem-somos',
+        permanent: true,
+      },
+    ];
+  },
   experimental: {
     serverActions: {
       // The public site proxies /alpha to Vercel, which replaces x-forwarded-host.

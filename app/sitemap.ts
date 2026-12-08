@@ -36,6 +36,11 @@ const staticRoutes = [
     changeFrequency: 'monthly' as const,
     priority: 0.7,
   },
+  {
+    path: '/quem-somos',
+    changeFrequency: 'monthly' as const,
+    priority: 0.6,
+  },
 ];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

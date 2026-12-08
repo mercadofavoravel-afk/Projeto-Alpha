@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
+import { Analytics } from '@/components/Analytics';
 import { CaptureCampaign } from '@/components/CaptureCampaign';
 import { JsonLd } from '@/components/JsonLd';
+import { WhatsAppButton } from '@/components/WhatsAppButton';
 import { getSiteUrl, organizationJsonLd, siteConfig } from '@/lib/seo';
 import './globals.css';
 
@@ -21,8 +23,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang={siteConfig.language}>
       <body>
         <CaptureCampaign />
+        <Analytics />
         <JsonLd data={organizationJsonLd()} />
         {children}
+        <WhatsAppButton />
       </body>
     </html>
   );

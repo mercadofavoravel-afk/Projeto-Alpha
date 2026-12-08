@@ -77,6 +77,13 @@ export function RecommendationQuiz() {
   const [results, setResults] = useState<RecommendationResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [contactName, setContactName] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
+  const [contactConsent, setContactConsent] = useState(false);
+  const [contactCaptured, setContactCaptured] = useState(false);
+  const [leadLoading, setLeadLoading] = useState(false);
+  const [leadError, setLeadError] = useState('');
 
   function toggle(value: string, current: string[], setter: (values: string[]) => void) {
     setter(
@@ -120,6 +127,61 @@ export function RecommendationQuiz() {
       setError(cause instanceof Error ? cause.message : 'Erro inesperado');
     } finally {
       setLoading(false);
+    }
+  }
+
+  function pushQuizLeadEvent() {
+    const analyticsWindow = window as Window & {
+      dataLayer?: Array<Record<string, string | undefined>>;
+    };
+
+    analyticsWindow.dataLayer ||= [];
+    analyticsWindow.dataLayer.push({
+      event: 'lead_submit',
+      lead_source: 'quiz:descubra',
+      lead_objective: objective,
+      neighborhood: selectedBairros[0],
+    });
+  }
+
+  async function submitLead(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    setLeadLoading(true);
+    setLeadError('');
+
+    try {
+      const response = await fetch(alphaPath('/api/leads'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: contactName,
+          phone: contactPhone,
+          email: contactEmail,
+          objective,
+          neighborhood: selectedBairros[0],
+          budgetMax: budget ? Number(budget) : undefined,
+          typology: selectedTypes.join(', ').slice(0, 120) || undefined,
+          message: `Quiz Descubra — bairros: ${selectedBairros.join(', ') || 'sem preferência'}; tipologias: ${selectedTypes.join(', ') || 'sem preferência'}; praia ${beach}/5; investimento ${invest}/5; estilo de vida ${life}/5.`,
+          source: 'quiz:descubra',
+          consent: contactConsent,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Não foi possível enviar seus dados.');
+      }
+
+      pushQuizLeadEvent();
+      setContactCaptured(true);
+    } catch (cause) {
+      setLeadError(cause instanceof Error ? cause.message : 'Erro inesperado');
+    } finally {
+      setLeadLoading(false);
     }
   }
 
@@ -238,7 +300,94 @@ export function RecommendationQuiz() {
         )}
       </form>
 
-      {results.length > 0 && (
+      {results.length > 0 && !contactCaptured && (
+        <section className="recommendation-capture" aria-live="polite">
+          <div className="head">
+            <div>
+              <div className="eyebrow">Sua seleção está pronta</div>
+              <h2>Receba a seleção no seu WhatsApp.</h2>
+            </div>
+
+            <p>Deixe seu nome e contato para ver os imóveis com maior aderência ao seu perfil.</p>
+          </div>
+
+          <form className="quiz" onSubmit={submitLead}>
+            <div className="quiz-block">
+              <label htmlFor="quiz-lead-name">Nome</label>
+
+              <input
+                id="quiz-lead-name"
+                value={contactName}
+                onChange={(event) => setContactName(event.target.value)}
+                autoComplete="name"
+                placeholder="Seu nome"
+                required
+                minLength={2}
+                maxLength={120}
+              />
+            </div>
+
+            <div className="quiz-block">
+              <label htmlFor="quiz-lead-phone">WhatsApp</label>
+
+              <input
+                id="quiz-lead-phone"
+                value={contactPhone}
+                onChange={(event) => setContactPhone(event.target.value)}
+                autoComplete="tel"
+                placeholder="Seu WhatsApp"
+                required
+                minLength={8}
+                maxLength={30}
+              />
+            </div>
+
+            <div className="quiz-block">
+              <label htmlFor="quiz-lead-email">E-mail</label>
+
+              <input
+                id="quiz-lead-email"
+                type="email"
+                value={contactEmail}
+                onChange={(event) => setContactEmail(event.target.value)}
+                autoComplete="email"
+                placeholder="Seu e-mail"
+                required
+              />
+            </div>
+
+            <div className="quiz-block concierge-consent">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={contactConsent}
+                  onChange={(event) => setContactConsent(event.target.checked)}
+                  required
+                />{' '}
+                Autorizo o contato da equipe para este atendimento.
+              </label>
+            </div>
+
+            <button className="btn" type="submit" disabled={leadLoading}>
+              {leadLoading ? 'Enviando...' : 'Ver minha seleção'}
+            </button>
+
+            {leadError && (
+              <p className="form-error" role="alert">
+                {leadError}
+              </p>
+            )}
+
+            {leadError && (
+              <button className="btn" type="button" onClick={() => setContactCaptured(true)}>
+                Ver a seleção mesmo assim
+              </button>
+            )}
+          </form>
+        </section>
+      )}
+
+      {results.length > 0 && contactCaptured && (
         <section className="recommendation-results" aria-live="polite">
           <div className="head">
             <div>

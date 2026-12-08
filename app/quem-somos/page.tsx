@@ -71,8 +71,8 @@ export default function QuemSomosPage() {
             <h2>Fale com a gente</h2>
 
             <p>
-              Atendimento reservado e orientado ao seu perfil. Fale direto com a nossa equipe
-              pelo WhatsApp ou por e-mail.
+              Atendimento reservado e orientado ao seu perfil. Fale direto com a nossa equipe pelo
+              WhatsApp ou por e-mail.
             </p>
 
             <p>

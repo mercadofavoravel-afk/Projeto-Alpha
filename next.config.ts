@@ -1,5 +1,7 @@
 import type { NextConfig } from 'next';
 
+import { ARTICLE_REDIRECTS } from './lib/article-redirects';
+
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'X-Frame-Options', value: 'DENY' },
@@ -29,6 +31,16 @@ const nextConfig: NextConfig = {
         destination: '/quem-somos',
         permanent: true,
       },
+      // Onda 1 de consolidação dos artigos (368 redirects 301): cada
+      // micro-artigo antigo aponta para o guia forte que o absorveu.
+      // Fonte: data/article-redirects.csv (gerado em lib/article-redirects.ts).
+      // ATENÇÃO: só ativar junto com a publicação de cada guia — hoje os
+      // guias ainda não existem como artigos publicados (ver plano, §4).
+      ...ARTICLE_REDIRECTS.map((entry) => ({
+        source: entry.source,
+        destination: entry.destination,
+        permanent: true,
+      })),
     ];
   },
   experimental: {

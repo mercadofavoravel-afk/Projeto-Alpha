@@ -19,18 +19,17 @@ export async function retryLeadNotificationsAction() {
 
 export async function testLeadNotificationAction() {
   await requirePermission('users:manage');
+  let failed: string | null = null;
   try {
     await sendLeadNotificationTestEmail({
       to: SITE_CONFIG.email,
       idempotencyKey: `alpha-lead-test-${randomUUID()}`,
     });
     await recordLeadNotificationTest({ ok: true });
-    revalidatePath('/admin/integracoes');
-    redirect('/admin/integracoes?teste=enviado');
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Falha desconhecida no teste do aviso';
-    await recordLeadNotificationTest({ ok: false, error: message });
-    revalidatePath('/admin/integracoes');
-    redirect('/admin/integracoes?teste=falhou');
+    failed = error instanceof Error ? error.message : 'Falha desconhecida no teste do aviso';
+    await recordLeadNotificationTest({ ok: false, error: failed });
   }
+  revalidatePath('/admin/integracoes');
+  redirect(failed ? '/admin/integracoes?teste=falhou' : '/admin/integracoes?teste=enviado');
 }

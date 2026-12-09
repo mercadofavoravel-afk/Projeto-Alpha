@@ -16,7 +16,12 @@ describe('first commercial contact', () => {
   });
 
   it('retains article and paid attribution when optional qualification is omitted', () => {
-    const result = leadSchema.parse({ ...contact, articleSlug: 'imovel-barra', utmSource: 'google', utmMedium: 'cpc' });
+    const result = leadSchema.parse({
+      ...contact,
+      articleSlug: 'imovel-barra',
+      utmSource: 'google',
+      utmMedium: 'cpc',
+    });
     expect(result.articleSlug).toBe('imovel-barra');
     expect(result.utmMedium).toBe('cpc');
   });

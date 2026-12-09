@@ -70,7 +70,7 @@ export default async function Page({
   searchParams,
 }: {
   searchParams?: Promise<{ avisos?: string }>;
-} = {}) {
+}) {
   const user = await requireUser();
   const leadScope = leadAccessWhere(user);
   const { today, tomorrow } = crmDayWindow(new Date());

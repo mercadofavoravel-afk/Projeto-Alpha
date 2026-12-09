@@ -36,7 +36,7 @@ export default async function IntegrationsPage({
   searchParams,
 }: {
   searchParams?: Promise<{ teste?: string; avisos?: string }>;
-} = {}) {
+}) {
   await requirePermission('users:manage');
 
   const since = new Date(Date.now() - periodDays * 24 * 60 * 60 * 1000);

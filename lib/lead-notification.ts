@@ -209,10 +209,7 @@ export async function leadNotificationStatus(leadId: string): Promise<{
   return { state: 'not-queued', sentAt: null, pendingSince: null, failedAt: null, error: null };
 }
 
-export async function recordLeadNotificationTest(result: {
-  ok: boolean;
-  error?: string | null;
-}) {
+export async function recordLeadNotificationTest(result: { ok: boolean; error?: string | null }) {
   try {
     await db.auditLog.create({
       data: {

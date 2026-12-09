@@ -138,9 +138,7 @@ export default async function Page({
           where: { status: { notIn: ['PUBLISHED', 'CANCELED'] } },
         })
       : Promise.resolve(0),
-    hasPermission(user.role, 'crm:read')
-      ? leadNotificationHealth(since)
-      : Promise.resolve(null),
+    hasPermission(user.role, 'crm:read') ? leadNotificationHealth(since) : Promise.resolve(null),
   ]);
 
   const articleLeads = recentLeads.filter(
@@ -204,7 +202,9 @@ export default async function Page({
             </div>
             <Link href="/admin/integracoes">Ver em Integrações</Link>
           </div>
-          <p>Último aviso enviado: {lastSentLabel}.{oldestPendingLabel}</p>
+          <p>
+            Último aviso enviado: {lastSentLabel}.{oldestPendingLabel}
+          </p>
           {latestFailureLabel && <p role="status">{latestFailureLabel}</p>}
           {retryLabel && <p role="status">{retryLabel}</p>}
           {hasPermission(user.role, 'users:manage') && notifications.pending > 0 && (

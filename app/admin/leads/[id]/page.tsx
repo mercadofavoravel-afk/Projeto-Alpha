@@ -246,9 +246,7 @@ export default async function LeadDetailPage({
             )}
           {query.aviso === 'enviado' && <p role="status">Aviso reenviado.</p>}
           {query.aviso === 'falhou' && (
-            <p role="status">
-              O reenvio falhou. O motivo ficou registrado no histórico de avisos.
-            </p>
+            <p role="status">O reenvio falhou. O motivo ficou registrado no histórico de avisos.</p>
           )}
         </section>
 

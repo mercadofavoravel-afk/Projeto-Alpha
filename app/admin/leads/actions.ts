@@ -3,7 +3,10 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
-import { requireRole } from '@/lib/auth';
+import { requirePermission, requireRole } from '@/lib/auth';
+import { db } from '@/lib/db';
+import { leadAccessWhere } from '@/lib/lead-access';
+import { deliverLeadNotification } from '@/lib/lead-notification';
 import { resolveLeadAssignment, routingTransaction } from '@/lib/lead-routing';
 
 export async function distributeUnassignedLeadsAction() {
@@ -61,4 +64,18 @@ export async function distributeUnassignedLeadsAction() {
   revalidatePath('/admin/leads');
   revalidatePath('/admin/agenda');
   redirect(`/admin/leads?distribuidos=${assigned}`);
+}
+
+export async function retryLeadNotificationAction(formData: FormData) {
+  const user = await requirePermission('crm:write');
+  const leadId = String(formData.get('leadId') ?? '').trim();
+  if (!leadId) redirect('/admin/leads?erro=lead');
+  const lead = await db.lead.findFirst({
+    where: { id: leadId, ...leadAccessWhere(user) },
+    select: { id: true },
+  });
+  if (!lead) redirect('/admin/leads?erro=lead');
+  const sent = await deliverLeadNotification(lead.id);
+  revalidatePath(`/admin/leads/${lead.id}`);
+  redirect(`/admin/leads/${lead.id}?aviso=${sent ? 'enviado' : 'falhou'}`);
 }

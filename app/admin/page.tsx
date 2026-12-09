@@ -8,6 +8,8 @@ import { channelFromLead } from '@/lib/lead-channel';
 import { isArticleSource } from '@/lib/lead-origin';
 import { LeadRiskAlerts } from './leads/LeadRiskAlerts';
 import { crmDayWindow } from '@/lib/crm-day';
+import { leadNotificationHealth } from '@/lib/lead-notification';
+import { retryLeadNotificationsAction } from './integracoes/actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,10 +47,36 @@ function statusLabel(status: string) {
   return labels[status] || status;
 }
 
-export default async function Page() {
+function formatDate(value: Date | null | undefined) {
+  if (!value) {
+    return '—';
+  }
+
+  return new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+    dateStyle: 'short',
+    timeStyle: 'short',
+  }).format(value);
+}
+
+function parseRetryNotice(value: string | undefined) {
+  if (!value) return null;
+  const match = /^tentados-(\d+)-falharam-(\d+)$/.exec(value);
+  if (!match) return null;
+  return { attempted: Number(match[1]), failed: Number(match[2]) };
+}
+
+export default async function Page({
+  searchParams,
+}: {
+  searchParams?: Promise<{ avisos?: string }>;
+}) {
   const user = await requireUser();
   const leadScope = leadAccessWhere(user);
   const { today, tomorrow } = crmDayWindow(new Date());
+  const since = new Date(Date.now() - 28 * 24 * 60 * 60 * 1000);
+  const params = searchParams ? await searchParams : {};
+  const retryNotice = parseRetryNotice(params.avisos);
 
   const [
     projects,
@@ -60,6 +88,7 @@ export default async function Page() {
     dueTodayActivities,
     todayContent,
     pendingPublications,
+    notifications,
   ] = await Promise.all([
     db.project.count(),
     db.lead.count({ where: leadScope }),
@@ -109,6 +138,7 @@ export default async function Page() {
           where: { status: { notIn: ['PUBLISHED', 'CANCELED'] } },
         })
       : Promise.resolve(0),
+    hasPermission(user.role, 'crm:read') ? leadNotificationHealth(since) : Promise.resolve(null),
   ]);
 
   const articleLeads = recentLeads.filter(
@@ -122,6 +152,29 @@ export default async function Page() {
   );
   const statuses = countBy(recentLeads.map((lead: LeadMetric) => statusLabel(lead.status)));
   const hasOperationalAlerts = overdueActivities > 0 || dueTodayActivities > 0;
+
+  let notificationTitle: string | null = null;
+  let lastSentLabel: string | null = null;
+  let oldestPendingLabel = '';
+  let latestFailureLabel: string | null = null;
+  if (notifications) {
+    notificationTitle =
+      notifications.pending > 0
+        ? `${notifications.pending} aviso${notifications.pending === 1 ? '' : 's'} aguardando envio`
+        : 'Avisos de novo lead em dia';
+    lastSentLabel = notifications.latestSentAt
+      ? formatDate(notifications.latestSentAt)
+      : 'nenhum registro';
+    if (notifications.pending > 0 && notifications.oldestPendingAt) {
+      oldestPendingLabel = ` Pendência mais antiga: ${formatDate(notifications.oldestPendingAt)}.`;
+    }
+    if (notifications.latestFailure) {
+      latestFailureLabel = `Última falha: ${formatDate(notifications.latestFailedAt)} — ${notifications.latestFailure}`;
+    }
+  }
+  const retryLabel = retryNotice
+    ? `Tentativa de reenvio: ${retryNotice.attempted} aviso${retryNotice.attempted === 1 ? '' : 's'}; ${retryNotice.failed} ainda falhou${retryNotice.failed === 1 ? '' : 'ram'}.`
+    : null;
 
   return (
     <>
@@ -139,6 +192,30 @@ export default async function Page() {
           </Link>
         )}
       </section>
+
+      {notifications && notificationTitle && (
+        <section className="admin-card">
+          <div className="head">
+            <div>
+              <div className="eyebrow">Avisos de novo lead</div>
+              <h2>{notificationTitle}</h2>
+            </div>
+            <Link href="/admin/integracoes">Ver em Integrações</Link>
+          </div>
+          <p>
+            Último aviso enviado: {lastSentLabel}.{oldestPendingLabel}
+          </p>
+          {latestFailureLabel && <p role="status">{latestFailureLabel}</p>}
+          {retryLabel && <p role="status">{retryLabel}</p>}
+          {hasPermission(user.role, 'users:manage') && notifications.pending > 0 && (
+            <form action={retryLeadNotificationsAction}>
+              <button type="submit" className="btn">
+                Reenviar agora
+              </button>
+            </form>
+          )}
+        </section>
+      )}
 
       <section className="admin-card">
         <h2>Acessos rápidos</h2>

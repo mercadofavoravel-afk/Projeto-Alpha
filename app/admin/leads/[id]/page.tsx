@@ -10,6 +10,8 @@ import { leadAccessWhere } from '@/lib/lead-access';
 import { hasPermission } from '@/lib/permissions';
 import { FollowUpActions } from '@/app/admin/agenda/FollowUpActions';
 import { createWhatsAppHref, getFollowUpMessage } from '@/lib/whatsapp-follow-up';
+import { leadNotificationStatus } from '@/lib/lead-notification';
+import { retryLeadNotificationAction } from '../actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,6 +45,21 @@ function formatDate(value: Date | null | undefined) {
   }).format(value);
 }
 
+function notificationLabel(notification: Awaited<ReturnType<typeof leadNotificationStatus>>) {
+  if (notification.state === 'sent') {
+    return `Enviado em ${formatDate(notification.sentAt)}`;
+  }
+  if (notification.state === 'pending') {
+    return `Pendente desde ${formatDate(notification.pendingSince)}`;
+  }
+  if (notification.state === 'failed') {
+    return `Falhou em ${formatDate(notification.failedAt)}${
+      notification.error ? ` — ${notification.error}` : ''
+    }`;
+  }
+  return 'Não solicitado para este lead';
+}
+
 function activityLabel(type: string) {
   const labels: Record<string, string> = {
     NOTE: 'Nota',
@@ -56,10 +73,17 @@ function activityLabel(type: string) {
   return labels[type] || type;
 }
 
-export default async function LeadDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function LeadDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams?: Promise<{ aviso?: string }>;
+}) {
   const user = await requirePermission('crm:read');
 
   const { id } = await params;
+  const query = searchParams ? await searchParams : {};
 
   const lead = await db.lead.findFirst({
     where: {
@@ -79,6 +103,8 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
   if (!lead) {
     notFound();
   }
+
+  const notification = await leadNotificationStatus(lead.id);
 
   const submission = await db.analyticsEvent.findFirst({
     where: {
@@ -202,7 +228,26 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
               <dt>Orçamento máximo</dt>
               <dd>{formatMoney(lead.budgetMax)}</dd>
             </div>
+
+            <div>
+              <dt>Aviso por e-mail</dt>
+              <dd>{notificationLabel(notification)}</dd>
+            </div>
           </dl>
+
+          {(notification.state === 'pending' || notification.state === 'failed') &&
+            hasPermission(user.role, 'crm:write') && (
+              <form action={retryLeadNotificationAction}>
+                <input type="hidden" name="leadId" value={lead.id} />
+                <button type="submit" className="btn">
+                  Reenviar aviso
+                </button>
+              </form>
+            )}
+          {query.aviso === 'enviado' && <p role="status">Aviso reenviado.</p>}
+          {query.aviso === 'falhou' && (
+            <p role="status">O reenvio falhou. O motivo ficou registrado no histórico de avisos.</p>
+          )}
         </section>
 
         <section className="admin-card">

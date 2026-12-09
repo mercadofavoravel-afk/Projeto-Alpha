@@ -6,10 +6,20 @@ import { SITE_CONFIG } from '@/lib/site-config';
 
 const pendingAction = 'lead.email_notification.pending';
 const sentAction = 'lead.email_notification.sent';
+const failedAction = 'lead.email_notification.failed';
+const testAction = 'lead.email_notification.test';
+
+function failureMessage(metadata: unknown): string | null {
+  if (metadata && typeof metadata === 'object' && !Array.isArray(metadata)) {
+    const error = (metadata as { error?: unknown }).error;
+    return typeof error === 'string' && error.trim() ? error : null;
+  }
+  return null;
+}
 
 /** Aggregate only: no client contact details or notification credentials leave this helper. */
 export async function leadNotificationHealth(since: Date) {
-  const [pending, sent, latest] = await Promise.all([
+  const [pending, sent, latest, latestFailure] = await Promise.all([
     db.$queryRaw<Array<{ count: number; oldestAt: Date | null }>>`
       SELECT COUNT(*)::int AS count, MIN(p."createdAt") AS "oldestAt"
       FROM (
@@ -33,12 +43,19 @@ export async function leadNotificationHealth(since: Date) {
       orderBy: { createdAt: 'desc' },
       select: { createdAt: true },
     }),
+    db.auditLog.findFirst({
+      where: { action: failedAction, entityType: 'Lead' },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true, metadata: true },
+    }),
   ]);
   return {
     pending: pending[0]?.count ?? 0,
     oldestPendingAt: pending[0]?.oldestAt ?? null,
     sent,
     latestSentAt: latest?.createdAt,
+    latestFailedAt: latestFailure?.createdAt ?? null,
+    latestFailure: failureMessage(latestFailure?.metadata),
   };
 }
 
@@ -53,7 +70,10 @@ export function leadNotificationPending(leadId: string) {
 }
 
 export async function deliverLeadNotification(leadId: string): Promise<boolean> {
-  if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) return false;
+  if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) {
+    await recordNotificationFailure(leadId, 'Configuração de e-mail transacional ausente');
+    return false;
+  }
   try {
     return await db.$transaction(
       async (transaction) => {
@@ -106,8 +126,126 @@ export async function deliverLeadNotification(leadId: string): Promise<boolean> 
   } catch (error) {
     // An email failure must never discard a lead already committed to the CRM.
     console.error('Falha na notificação do lead matriz', { leadId, error });
+    await recordNotificationFailure(leadId, error);
     return false;
   }
+}
+
+/**
+ * The failure itself is the evidence: the Resend error is persisted in the
+ * AuditLog so the admin can see why the notice did not go out, instead of
+ * living only in a runtime log that the Hobby plan discards after one hour.
+ * The write happens outside the delivery transaction, which rolls back on
+ * failure, so the record survives the failed attempt.
+ */
+async function recordNotificationFailure(leadId: string, error: unknown) {
+  const message = error instanceof Error ? error.message : 'Falha desconhecida no envio do aviso';
+  try {
+    await db.auditLog.create({
+      data: {
+        action: failedAction,
+        entityType: 'Lead',
+        entityId: leadId,
+        metadata: { destination: SITE_CONFIG.email, error: message.slice(0, 500) },
+      },
+    });
+  } catch (recordError) {
+    // Recording the failure must never break the lead flow either.
+    console.error('Falha ao registrar a falha da notificação do lead', { leadId, recordError });
+  }
+}
+
+export type LeadNotificationState = 'sent' | 'pending' | 'failed' | 'not-queued';
+
+export async function leadNotificationStatus(leadId: string): Promise<{
+  state: LeadNotificationState;
+  sentAt: Date | null;
+  pendingSince: Date | null;
+  failedAt: Date | null;
+  error: string | null;
+}> {
+  const sent = await db.auditLog.findFirst({
+    where: { action: sentAction, entityType: 'Lead', entityId: leadId },
+    orderBy: { createdAt: 'desc' },
+    select: { createdAt: true },
+  });
+  if (sent) {
+    return {
+      state: 'sent',
+      sentAt: sent.createdAt,
+      pendingSince: null,
+      failedAt: null,
+      error: null,
+    };
+  }
+  const failed = await db.auditLog.findFirst({
+    where: { action: failedAction, entityType: 'Lead', entityId: leadId },
+    orderBy: { createdAt: 'desc' },
+    select: { createdAt: true, metadata: true },
+  });
+  const pending = await db.auditLog.findFirst({
+    where: { action: pendingAction, entityType: 'Lead', entityId: leadId },
+    orderBy: { createdAt: 'asc' },
+    select: { createdAt: true },
+  });
+  if (failed) {
+    return {
+      state: 'failed',
+      sentAt: null,
+      pendingSince: pending?.createdAt ?? null,
+      failedAt: failed.createdAt,
+      error: failureMessage(failed.metadata),
+    };
+  }
+  if (pending) {
+    return {
+      state: 'pending',
+      sentAt: null,
+      pendingSince: pending.createdAt,
+      failedAt: null,
+      error: null,
+    };
+  }
+  return { state: 'not-queued', sentAt: null, pendingSince: null, failedAt: null, error: null };
+}
+
+export async function recordLeadNotificationTest(result: { ok: boolean; error?: string | null }) {
+  try {
+    await db.auditLog.create({
+      data: {
+        action: testAction,
+        entityType: 'Lead',
+        entityId: null,
+        metadata: {
+          destination: SITE_CONFIG.email,
+          ok: result.ok,
+          ...(result.error ? { error: result.error.slice(0, 500) } : {}),
+        },
+      },
+    });
+  } catch (error) {
+    console.error('Falha ao registrar o teste do aviso de novo lead', { error });
+  }
+}
+
+export async function latestLeadNotificationTest(): Promise<{
+  ok: boolean;
+  at: Date;
+  error: string | null;
+} | null> {
+  const latest = await db.auditLog.findFirst({
+    where: { action: testAction, entityType: 'Lead' },
+    orderBy: { createdAt: 'desc' },
+    select: { createdAt: true, metadata: true },
+  });
+  if (!latest) return null;
+  const metadata = latest.metadata;
+  const ok =
+    metadata !== null &&
+    typeof metadata === 'object' &&
+    !Array.isArray(metadata) &&
+    (metadata as { ok?: unknown }).ok === true;
+  return { ok, at: latest.createdAt, error: failureMessage(metadata) };
 }
 
 export async function retryPendingLeadNotifications(limit = 10) {

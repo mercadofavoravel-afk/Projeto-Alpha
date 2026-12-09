@@ -3,8 +3,9 @@ import React from 'react';
 
 import { requirePermission } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { leadNotificationHealth } from '@/lib/lead-notification';
+import { latestLeadNotificationTest, leadNotificationHealth } from '@/lib/lead-notification';
 import { SITE_CONFIG } from '@/lib/site-config';
+import { retryLeadNotificationsAction, testLeadNotificationAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,10 +25,23 @@ function dateLabel(date: Date | null | undefined, empty = 'Nenhum recebimento re
     : empty;
 }
 
-export default async function IntegrationsPage() {
+function parseRetryNotice(value: string | undefined) {
+  if (!value) return null;
+  const match = /^tentados-(\d+)-falharam-(\d+)$/.exec(value);
+  if (!match) return null;
+  return { attempted: Number(match[1]), failed: Number(match[2]) };
+}
+
+export default async function IntegrationsPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ teste?: string; avisos?: string }>;
+}) {
   await requirePermission('users:manage');
 
   const since = new Date(Date.now() - periodDays * 24 * 60 * 60 * 1000);
+  const params = searchParams ? await searchParams : {};
+  const retryNotice = parseRetryNotice(params.avisos);
   const [
     googleCount,
     metaCount,
@@ -40,6 +54,7 @@ export default async function IntegrationsPage() {
     mappedForms,
     publishedArticles,
     notifications,
+    latestTest,
     queues,
     eligibleUsers,
     waitingForRoulette,
@@ -84,6 +99,7 @@ export default async function IntegrationsPage() {
     }),
     db.article.count({ where: { publishStatus: 'PUBLISHED' } }),
     leadNotificationHealth(since),
+    latestLeadNotificationTest(),
     db.leadRouletteQueue.findMany({
       select: { id: true, name: true, enabled: true },
       orderBy: { createdAt: 'asc' },
@@ -122,6 +138,19 @@ export default async function IntegrationsPage() {
     { name: 'Roleta', last: rouletteTick?.createdAt },
   ];
   const checkedAt = Date.now();
+
+  const latestFailureLabel = notifications.latestFailure
+    ? `Última falha: ${dateLabel(notifications.latestFailedAt)} — ${notifications.latestFailure}`
+    : null;
+  let latestTestLabel = 'Nenhum teste de envio registrado.';
+  if (latestTest) {
+    latestTestLabel = latestTest.ok
+      ? `Último teste: enviado em ${dateLabel(latestTest.at)}.`
+      : `Último teste: falhou em ${dateLabel(latestTest.at)} — ${latestTest.error ?? 'motivo registrado no histórico'}.`;
+  }
+  const retryLabel = retryNotice
+    ? `Tentativa de reenvio: ${retryNotice.attempted} aviso${retryNotice.attempted === 1 ? '' : 's'}; ${retryNotice.failed} ainda falhou${retryNotice.failed === 1 ? '' : 'ram'}.`
+    : null;
 
   const channels = [
     {
@@ -246,6 +275,29 @@ export default async function IntegrationsPage() {
           cadastro permanece no CRM se o aviso falhar. A rotina diária tenta recuperar os avisos
           pendentes; aceitação pela API não comprova entrega na caixa de entrada.
         </p>
+        {latestFailureLabel && <p role="status">{latestFailureLabel}</p>}
+        <p>{latestTestLabel}</p>
+        {params.teste === 'enviado' && <p role="status">Teste enviado para {SITE_CONFIG.email}.</p>}
+        {params.teste === 'falhou' && (
+          <p role="status">O teste falhou. O motivo ficou registrado no histórico de avisos.</p>
+        )}
+        {retryLabel && <p role="status">{retryLabel}</p>}
+        <form action={testLeadNotificationAction}>
+          <button type="submit" className="btn">
+            Testar envio
+          </button>
+        </form>
+        <p>
+          Envia um e-mail de teste para {SITE_CONFIG.email}. Use após corrigir a configuração do
+          Resend. Nenhum lead é criado e nenhum cliente é avisado.
+        </p>
+        {notifications.pending > 0 && (
+          <form action={retryLeadNotificationsAction}>
+            <button type="submit" className="btn">
+              Reenviar agora
+            </button>
+          </form>
+        )}
         <p>
           Confira os cadastros em <Link href="/admin/leads">Leads</Link> e os contatos sem
           responsável na fila da gestão. Ausência de avisos pendentes não comprova que todos os

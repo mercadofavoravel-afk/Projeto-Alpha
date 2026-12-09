@@ -275,7 +275,7 @@ describe('POST /api/leads', () => {
     expect(database.createActivities).not.toHaveBeenCalled();
   });
 
-  it('rejects a lead without email before writing to the CRM', async () => {
+  it('accepts a lead without email when name, phone and consent are present', async () => {
     const response = await POST(
       new Request('http://localhost/api/leads', {
         method: 'POST',
@@ -288,7 +288,18 @@ describe('POST /api/leads', () => {
       }),
     );
 
-    expect(response.status).toBe(400);
-    expect(database.createLead).not.toHaveBeenCalled();
+    expect(response.status).toBe(201);
+    await expect(response.json()).resolves.toEqual({
+      ok: true,
+      leadId: 'lead_organic_01',
+    });
+
+    expect(database.createLead).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        name: 'Cliente sem e-mail',
+        phone: '(21) 96426-1042',
+        assignedToId: null,
+      }),
+    });
   });
 });

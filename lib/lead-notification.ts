@@ -241,7 +241,7 @@ export async function latestLeadNotificationTest(): Promise<{
   if (!latest) return null;
   const metadata = latest.metadata;
   const ok =
-    metadata &&
+    metadata !== null &&
     typeof metadata === 'object' &&
     !Array.isArray(metadata) &&
     (metadata as { ok?: unknown }).ok === true;

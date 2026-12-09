@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 
+vi.mock('server-only', () => ({}));
+
 const mocks = vi.hoisted(() => ({
   permission: vi.fn(),
   receiptCount: vi.fn(),
@@ -10,12 +12,20 @@ const mocks = vi.hoisted(() => ({
   mappedForms: vi.fn(),
   published: vi.fn(),
   health: vi.fn(),
+  latestTest: vi.fn(),
+  retry: vi.fn(),
+  sendTest: vi.fn(),
   queues: vi.fn(),
   users: vi.fn(),
   leads: vi.fn(),
 }));
 vi.mock('@/lib/auth', () => ({ requirePermission: mocks.permission }));
-vi.mock('@/lib/lead-notification', () => ({ leadNotificationHealth: mocks.health }));
+vi.mock('@/lib/lead-notification', () => ({
+  leadNotificationHealth: mocks.health,
+  latestLeadNotificationTest: mocks.latestTest,
+  retryPendingLeadNotifications: mocks.retry,
+}));
+vi.mock('@/lib/email', () => ({ sendLeadNotificationTestEmail: mocks.sendTest }));
 vi.mock('@/lib/db', () => ({
   db: {
     externalLeadReceipt: { count: mocks.receiptCount, findFirst: mocks.receiptLatest },
@@ -48,7 +58,10 @@ describe('diagnóstico do recebimento de leads', () => {
       oldestPendingAt: null,
       sent: 3,
       latestSentAt: new Date('2026-10-18T15:00:00Z'),
+      latestFailedAt: null,
+      latestFailure: null,
     });
+    mocks.latestTest.mockResolvedValue(null);
   });
 
   it('exige permissão de gestão antes de consultar dados da instalação', async () => {
@@ -68,6 +81,8 @@ describe('diagnóstico do recebimento de leads', () => {
       pending: 2,
       oldestPendingAt: new Date('2026-10-22T12:00:00Z'),
       sent: 3,
+      latestFailedAt: null,
+      latestFailure: null,
     });
     const html = renderToStaticMarkup(await IntegrationsPage());
     expect(html).toContain('2 avisos aguardando envio.');
@@ -128,5 +143,27 @@ describe('diagnóstico do recebimento de leads', () => {
     const html = renderToStaticMarkup(await IntegrationsPage());
     expect(html).toContain('Repique: execução recente');
     expect(html).toContain('Roleta: execução atrasada');
+  });
+
+  it('mostra o botão de teste, a última falha e o resultado do último teste', async () => {
+    mocks.health.mockResolvedValue({
+      pending: 1,
+      oldestPendingAt: new Date('2026-10-22T12:00:00Z'),
+      sent: 3,
+      latestSentAt: new Date('2026-10-18T15:00:00Z'),
+      latestFailedAt: new Date('2026-12-09T11:00:00Z'),
+      latestFailure: 'Falha no aviso de novo lead (403): The domain is not verified.',
+    });
+    mocks.latestTest.mockResolvedValue({
+      ok: false,
+      at: new Date('2026-12-09T11:30:00Z'),
+      error: 'Falha no teste do aviso de novo lead (403): The domain is not verified.',
+    });
+    const html = renderToStaticMarkup(await IntegrationsPage());
+    expect(html).toContain('Testar envio');
+    expect(html).toContain('Reenviar agora');
+    expect(html).toContain('Última falha:');
+    expect(html).toContain('The domain is not verified.');
+    expect(html).toContain('Último teste: falhou');
   });
 });

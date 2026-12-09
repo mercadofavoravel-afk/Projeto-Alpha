@@ -15,6 +15,32 @@ type NewLeadEmail = {
   idempotencyKey: string;
 };
 
+/**
+ * The provider error body is the evidence: Resend explains the rejection
+ * (unverified domain, invalid key, ...) and the caller persists it in the
+ * AuditLog. Only the status used to be kept, so the reason was lost.
+ */
+async function readResendError(response: Response): Promise<string> {
+  try {
+    const text = (await response.text()).replace(/[\r\n]+/g, ' ').trim();
+    if (!text) return '';
+    try {
+      const parsed: unknown = JSON.parse(text);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const message = (parsed as { message?: unknown }).message;
+        if (typeof message === 'string' && message.trim()) {
+          return message.trim().slice(0, 300);
+        }
+      }
+    } catch {
+      // The body is not JSON; the raw text below is the detail.
+    }
+    return text.slice(0, 300);
+  } catch {
+    return '';
+  }
+}
+
 export async function sendNewLeadEmail({ to, lead, idempotencyKey }: NewLeadEmail) {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
@@ -47,7 +73,58 @@ export async function sendNewLeadEmail({ to, lead, idempotencyKey }: NewLeadEmai
     }),
     signal: AbortSignal.timeout(8_000),
   });
-  if (!response.ok) throw new Error(`Falha no aviso de novo lead (${response.status})`);
+  if (!response.ok) {
+    const detail = await readResendError(response);
+    throw new Error(
+      `Falha no aviso de novo lead (${response.status})${detail ? `: ${detail}` : ''}`,
+    );
+  }
+}
+
+type LeadNotificationTestEmail = {
+  to: string;
+  idempotencyKey: string;
+};
+
+/**
+ * A clearly marked test message: no lead is created and no client is
+ * notified. Used by the "Testar envio" button in the admin integrations
+ * panel to validate the Resend configuration for real.
+ */
+export async function sendLeadNotificationTestEmail({
+  to,
+  idempotencyKey,
+}: LeadNotificationTestEmail) {
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.EMAIL_FROM;
+  if (!apiKey || !from) throw new Error('Configuração de e-mail transacional ausente');
+
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+      'Idempotency-Key': idempotencyKey,
+    },
+    body: JSON.stringify({
+      from,
+      to: [to],
+      subject: 'Alpha — teste do aviso de novo lead',
+      text: [
+        'Teste do aviso de novo lead do Projeto Alpha.',
+        'Nenhum lead novo foi registrado; nenhuma ação é necessária.',
+        '',
+        `Destino: ${to}`,
+      ].join('\n'),
+    }),
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!response.ok) {
+    const detail = await readResendError(response);
+    throw new Error(
+      `Falha no teste do aviso de novo lead (${response.status})${detail ? `: ${detail}` : ''}`,
+    );
+  }
 }
 
 type PasswordResetEmail = {

@@ -118,9 +118,8 @@ describe('notificação de lead da matriz', () => {
     mocks.findAudit.mockReset();
     mocks.findAudit
       .mockResolvedValueOnce({ createdAt: new Date('2026-12-09T10:00:00Z') })
-      .mockResolvedValueOnce({ createdAt: new Date('2026-12-09T11:00:00Z') })
       .mockResolvedValueOnce({
-        createdAt: new Date('2026-12-09T11:30:00Z'),
+        createdAt: new Date('2026-12-09T11:00:00Z'),
         metadata: { error: 'Falha no aviso de novo lead (403): The domain is not verified.' },
       });
     const health = await leadNotificationHealth(new Date('2026-11-11T00:00:00Z'));

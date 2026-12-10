@@ -12,11 +12,18 @@ export function organizationJsonLd() {
     '@context': 'https://schema.org',
     '@type': 'RealEstateAgent',
     name: siteConfig.name,
+    legalName: siteConfig.legalName,
     url: buildCanonical('/'),
+    telephone: siteConfig.telephone,
+    address: {
+      '@type': 'PostalAddress',
+      ...siteConfig.address,
+    },
     areaServed: {
       '@type': 'City',
       name: 'Rio de Janeiro',
     },
+    sameAs: [...siteConfig.sameAs],
   };
 }
 

@@ -29,6 +29,54 @@ export function articleContentBlocks(content: string): ArticleBlock[] {
     });
 }
 
+export type ArticleFaq = { question: string; answer: string };
+
+const FAQ_HEADING = /^##\s+Perguntas frequentes\s*$/u;
+const FAQ_QUESTION = /^\*\*\s*(.+?\?)\s*\*\*$/u;
+
+// Extrai as perguntas da seção "## Perguntas frequentes" do conteúdo do
+// artigo. O formato editorial é "**Pergunta?**" numa linha e a resposta nas
+// linhas seguintes do mesmo bloco. Só o que já está escrito no guia vira
+// FAQPage — nenhuma pergunta ou resposta é inventada. A resposta sai como
+// texto puro (sem marcadores de negrito ou links), que é o formato que o
+// Google espera no rich result de FAQ.
+export function extractArticleFaqs(content: string): ArticleFaq[] {
+  const lines = content.split(/\n/u);
+  const start = lines.findIndex((line) => FAQ_HEADING.test(line.trim()));
+  if (start === -1) return [];
+
+  const section: string[] = [];
+  for (const line of lines.slice(start + 1)) {
+    if (/^##\s+/u.test(line.trim())) break;
+    section.push(line);
+  }
+
+  const faqs: ArticleFaq[] = [];
+  for (const part of section.join('\n').split(/\n\s*\n/u)) {
+    const blockLines = part
+      .split(/\n/u)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    if (blockLines.length < 2) continue;
+
+    const questionMatch = blockLines[0].match(FAQ_QUESTION);
+    if (!questionMatch) continue;
+
+    const answer = blockLines
+      .slice(1)
+      .join(' ')
+      .replace(/\*\*/gu, '')
+      .replace(/\[([^\]]+)\]\([^)]+\)/gu, '$1')
+      .replace(/\s+/gu, ' ')
+      .trim();
+    if (!answer) continue;
+
+    faqs.push({ question: questionMatch[1].trim(), answer });
+  }
+
+  return faqs;
+}
+
 // Articles are saved as plain text. Convert links to the official site into
 // anchors without interpreting user-supplied HTML or linking to other domains.
 export function articleContentSegments(paragraph: string): ArticleSegment[] {

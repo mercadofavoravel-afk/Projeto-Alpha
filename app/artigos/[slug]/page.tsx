@@ -8,12 +8,16 @@ import { Header } from '@/components/Header';
 import { TrackArticleView } from '@/components/TrackArticleView';
 import { ArticleExternalCapture } from '@/components/ArticleExternalCapture';
 import { db } from '@/lib/db';
-import { articleContentBlocks, articleContentSegments } from '@/lib/article-links';
+import {
+  articleContentBlocks,
+  articleContentSegments,
+  extractArticleFaqs,
+} from '@/lib/article-links';
 import { createArticleLeadSource, resolveArticleNeighborhood } from '@/lib/article-origin';
 import { alphaAssetPath } from '@/lib/public-path';
 import { relatedProjectsForArticle } from '@/lib/related-projects';
 import { JsonLd } from '@/components/JsonLd';
-import { articleJsonLd, breadcrumbJsonLd, createMetadata } from '@/lib/seo';
+import { articleJsonLd, breadcrumbJsonLd, createMetadata, faqJsonLd } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 
@@ -136,6 +140,7 @@ export default async function ArticlePage({ params }: PageProps) {
   ).slice(0, 3);
 
   const blocks = articleContentBlocks(article.content);
+  const faqs = extractArticleFaqs(article.content);
   const renderInline = (value: string) =>
     articleContentSegments(value).map((segment, index) =>
       segment.href ? (
@@ -171,6 +176,7 @@ export default async function ArticlePage({ params }: PageProps) {
           { name: article.title, path: `/artigos/${article.slug}` },
         ])}
       />
+      {faqs.length > 0 && <JsonLd data={faqJsonLd(faqs)} />}
 
       <main>
         <section className="collections-hero">

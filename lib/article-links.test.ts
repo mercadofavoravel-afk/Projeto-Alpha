@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { articleContentBlocks, articleContentSegments } from './article-links';
+import { articleContentBlocks, articleContentSegments, extractArticleFaqs } from './article-links';
 
 describe('article links', () => {
   it('links only to the official site and keeps punctuation outside the anchor', () => {
@@ -73,6 +73,37 @@ describe('article links', () => {
       { text: ' e ' },
       { text: 'fonte (https://example.com)' },
       { text: '.' },
+    ]);
+  });
+
+  it('extrai as perguntas da seção de perguntas frequentes', () => {
+    expect(
+      extractArticleFaqs(
+        '## Preço por tipologia\n\nA partir de R$ 1.242.800.\n\n## Perguntas frequentes\n\n**Quanto custa um 2 quartos?**\nA partir de R$ 1.242.800, unidade BL1-709.\n\n**Vale a pena visitar?**\nSim, agende a visita.\n\n## Agende sua visita\n\nFale com um especialista.',
+      ),
+    ).toEqual([
+      {
+        question: 'Quanto custa um 2 quartos?',
+        answer: 'A partir de R$ 1.242.800, unidade BL1-709.',
+      },
+      { question: 'Vale a pena visitar?', answer: 'Sim, agende a visita.' },
+    ]);
+  });
+
+  it('não inventa FAQ quando o artigo não tem a seção', () => {
+    expect(extractArticleFaqs('## Preço\n\nA partir de R$ 1.242.800.')).toEqual([]);
+  });
+
+  it('ignora negrito sem interrogação e limpa a marcação da resposta', () => {
+    expect(
+      extractArticleFaqs(
+        '## Perguntas frequentes\n\n**Nota importante**\nTexto sem pergunta.\n\n**O fluxo pode mudar?**\nSim, veja [a tabela](https://imoveisdealtopadraorio.com.br/green-park/) e o valor **R$ 1.242.800**.',
+      ),
+    ).toEqual([
+      {
+        question: 'O fluxo pode mudar?',
+        answer: 'Sim, veja a tabela e o valor R$ 1.242.800.',
+      },
     ]);
   });
 });

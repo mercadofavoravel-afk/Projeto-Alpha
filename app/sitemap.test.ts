@@ -64,4 +64,24 @@ describe('sitemap', () => {
       ]),
     );
   });
+
+  it('não lista artigo antigo redirecionado para um guia', async () => {
+    database.article.findMany.mockResolvedValue([
+      {
+        slug: 'green-park-1000-rio2-202-linear-cinco-quartos',
+        updatedAt: new Date('2026-09-16T00:00:00.000Z'),
+      },
+      {
+        slug: 'investir-em-ipanema',
+        updatedAt: new Date('2026-09-16T00:00:00.000Z'),
+      },
+    ]);
+
+    const urls = (await sitemap()).map((entry) => entry.url);
+
+    expect(urls).toContain('https://www.imoveisdealtopadraorio.com.br/artigos/investir-em-ipanema');
+    expect(urls).not.toContain(
+      'https://www.imoveisdealtopadraorio.com.br/artigos/green-park-1000-rio2-202-linear-cinco-quartos',
+    );
+  });
 });

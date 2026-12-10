@@ -19,6 +19,31 @@ describe('structured data', () => {
     expect(organizationJsonLd()).not.toHaveProperty('logo');
   });
 
+  it('expõe sameAs só com perfis de URL confirmada', () => {
+    const schema = organizationJsonLd();
+
+    expect(schema.sameAs).toEqual([
+      'https://www.instagram.com/imoveisdealtopadrao_rio',
+      'https://www.tiktok.com/@imoveisdealtopadraorio',
+      'https://www.youtube.com/@imoveisdealtopadraoriolanc1316',
+    ]);
+    expect(schema.sameAs.join(' ')).not.toMatch(/facebook|linkedin/i);
+  });
+
+  it('expõe telefone, razão social e endereço da imobiliária', () => {
+    const schema = organizationJsonLd();
+
+    expect(schema.legalName).toBe('Imóveis de Alto Padrão Investimentos Imobiliários Ltda');
+    expect(schema.telephone).toBe('+55 21 96426-1042');
+    expect(schema.address).toMatchObject({
+      '@type': 'PostalAddress',
+      addressLocality: 'Rio de Janeiro',
+      addressRegion: 'RJ',
+      postalCode: '22775-028',
+      addressCountry: 'BR',
+    });
+  });
+
   it('gera WebSite com ação de busca', () => {
     process.env.NEXT_PUBLIC_SITE_URL = 'https://alpha.example.com';
     const schema = websiteJsonLd();

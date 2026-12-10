@@ -1,9 +1,18 @@
 import type { MetadataRoute } from 'next';
 
 import { db } from '@/lib/db';
+import { ARTICLE_REDIRECTS } from '@/lib/article-redirects';
 import { buildCanonical } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
+
+// Slugs antigos consolidados na Onda 1: continuam publicados no banco, mas
+// o next.config redireciona cada um para o guia que o absorveu. URL
+// redirecionada não vai para o sitemap — o Google não deve descobrir (e
+// gastar crawl) numa URL que só devolve redirect.
+const REDIRECTED_ARTICLE_SLUGS = new Set(
+  ARTICLE_REDIRECTS.map((redirect) => redirect.source.replace(/^\/artigos\//u, '')),
+);
 
 const staticRoutes = [
   {
@@ -98,11 +107,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'weekly' as const,
       priority: 0.75,
     })),
-    ...articles.map((article) => ({
-      url: buildCanonical(`/artigos/${article.slug}`),
-      lastModified: article.updatedAt,
-      changeFrequency: 'monthly' as const,
-      priority: 0.7,
-    })),
+    ...articles
+      .filter((article) => !REDIRECTED_ARTICLE_SLUGS.has(article.slug))
+      .map((article) => ({
+        url: buildCanonical(`/artigos/${article.slug}`),
+        lastModified: article.updatedAt,
+        changeFrequency: 'monthly' as const,
+        priority: 0.7,
+      })),
   ];
 }

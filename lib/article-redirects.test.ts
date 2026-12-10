@@ -7,10 +7,7 @@ import { ARTICLE_REDIRECTS } from '@/lib/article-redirects';
 const GUIDE_DESTINATIONS = new Map([
   ['Guia 1 — Green Park', '/artigos/green-park-barra-guia-completo'],
   ['Guia 2 — Endless Península', '/artigos/endless-peninsula-guia-completo'],
-  [
-    'Guia 3 — Golf Barra',
-    '/artigos/golf-barra-epic-icon-oceana-atlantico-comparativo',
-  ],
+  ['Guia 3 — Golf Barra', '/artigos/golf-barra-epic-icon-oceana-atlantico-comparativo'],
   ['Guia 4 — Quadra Copa / Copacabana 437', '/artigos/quadra-copa-orla-copacabana-guia-completo'],
   ['Guia 5 — Studio no Rio (hub)', '/artigos/comprar-studio-rio-de-janeiro-guia'],
   ['Guia 6 — Kronos Barra', '/artigos/kronos-barra-guia-completo'],
@@ -27,17 +24,17 @@ const EXPECTED_COUNTS = new Map([
   ['Guia 3 — Golf Barra', 62],
   ['Guia 4 — Quadra Copa / Copacabana 437', 26],
   ['Guia 5 — Studio no Rio (hub)', 82],
-  ['Guia 6 — Kronos Barra', 18],
-  ['Guia 7 — Paradís Mozak', 9],
+  ['Guia 6 — Kronos Barra', 19],
+  ['Guia 7 — Paradís Mozak', 5],
   ['Guia 8 — Cidade Arte (+ Arte Wood/Wave)', 28],
   ['Guia 9 — Alphaville Barra', 30],
-  ['Guia 10 — Studios do Leblon e Botafogo', 48],
+  ['Guia 10 — Studios do Leblon e Botafogo', 49],
   ['Guia 11 — Breeze', 1],
 ]);
 
 describe('ARTICLE_REDIRECTS (Onda 1 — consolidação dos artigos)', () => {
-  it('tem 368 redirects (total do Apêndice A)', () => {
-    expect(ARTICLE_REDIRECTS).toHaveLength(368);
+  it('tem 366 redirects (total do Apêndice A após as decisões dos 12 slugs)', () => {
+    expect(ARTICLE_REDIRECTS).toHaveLength(366);
   });
 
   it('tem a contagem esperada por guia', () => {
@@ -56,7 +53,7 @@ describe('ARTICLE_REDIRECTS (Onda 1 — consolidação dos artigos)', () => {
   it('todos os sources são slugs de artigo, sem basePath', () => {
     for (const r of ARTICLE_REDIRECTS) {
       expect(r.source).toMatch(/^\/artigos\/[a-z0-9][a-z0-9-]*$/);
-      expect(r.source).not.toContain('/alpha');
+      expect(r.source).not.toMatch(/^\/alpha\//);
     }
   });
 

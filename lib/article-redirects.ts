@@ -10,7 +10,7 @@
 // Como o site usa basePath /alpha em produção, os paths aqui NÃO incluem
 // o prefixo /alpha: o Next.js o adiciona automaticamente.
 //
-// Total: 368 redirects (12 marcados a-decidir no CSV).
+// Total: 366 redirects (0 marcados a-decidir no CSV).
 
 export interface ArticleRedirect {
   /** Caminho antigo, sem o basePath. Ex.: /artigos/green-park-... */
@@ -154,8 +154,8 @@ export const ARTICLE_REDIRECTS: readonly ArticleRedirect[] = [
   },
   {
     source: '/artigos/apartamento-abm-rotina-turnos',
-    destination: '/artigos/paradis-mozak-leblon-guia-completo',
-    guide: 'Guia 7 — Paradís Mozak',
+    destination: '/artigos/kronos-barra-guia-completo',
+    guide: 'Guia 6 — Kronos Barra',
   },
   {
     source: '/artigos/apartamento-green-park-comparar-luz-visita',
@@ -171,11 +171,6 @@ export const ARTICLE_REDIRECTS: readonly ArticleRedirect[] = [
     source: '/artigos/apartamento-peninsula-colecoes-objetos-especiais',
     destination: '/artigos/endless-peninsula-guia-completo',
     guide: 'Guia 2 — Endless Península',
-  },
-  {
-    source: '/artigos/area-de-servico-separada-ou-integrada-ipanema',
-    destination: '/artigos/paradis-mozak-leblon-guia-completo',
-    guide: 'Guia 7 — Paradís Mozak',
   },
   {
     source: '/artigos/arte-wave-auditorio-sky-lounge-encontros',
@@ -364,8 +359,8 @@ export const ARTICLE_REDIRECTS: readonly ArticleRedirect[] = [
   },
   {
     source: '/artigos/botafogo-studio-planta-cama-armario-circulacao',
-    destination: '/artigos/comprar-studio-rio-de-janeiro-guia',
-    guide: 'Guia 5 — Studio no Rio (hub)',
+    destination: '/artigos/studio-leblon-botafogo-guia',
+    guide: 'Guia 10 — Studios do Leblon e Botafogo',
   },
   {
     source: '/artigos/botafogo-studio-segunda-residencia-chaveiro-manutencao',
@@ -404,8 +399,8 @@ export const ARTICLE_REDIRECTS: readonly ArticleRedirect[] = [
   },
   {
     source: '/artigos/centro-rio-studio-integrado-ou-quarto-separado',
-    destination: '/artigos/paradis-mozak-leblon-guia-completo',
-    guide: 'Guia 7 — Paradís Mozak',
+    destination: '/artigos/comprar-studio-rio-de-janeiro-guia',
+    guide: 'Guia 5 — Studio no Rio (hub)',
   },
   {
     source: '/artigos/centro-rio-studio-lavanderia-compartilhada-maquina-propria',
@@ -1286,11 +1281,6 @@ export const ARTICLE_REDIRECTS: readonly ArticleRedirect[] = [
     source: '/artigos/leblon-studio-pet-descanso-higiene-organizacao',
     destination: '/artigos/studio-leblon-botafogo-guia',
     guide: 'Guia 10 — Studios do Leblon e Botafogo',
-  },
-  {
-    source: '/artigos/lucio-costa-apartamento-volta-praia-areia',
-    destination: '/artigos/paradis-mozak-leblon-guia-completo',
-    guide: 'Guia 7 — Paradís Mozak',
   },
   {
     source: '/artigos/oceana-golf-194-268m-coberturas-396-547m',

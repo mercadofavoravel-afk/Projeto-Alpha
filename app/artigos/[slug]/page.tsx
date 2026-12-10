@@ -12,6 +12,7 @@ import { articleContentBlocks, articleContentSegments } from '@/lib/article-link
 import { createArticleLeadSource, resolveArticleNeighborhood } from '@/lib/article-origin';
 import { alphaAssetPath } from '@/lib/public-path';
 import { relatedProjectsForArticle } from '@/lib/related-projects';
+import { relatedGuideSlugsFor } from '@/lib/related-guides';
 import { JsonLd } from '@/components/JsonLd';
 import { articleJsonLd, breadcrumbJsonLd, createMetadata } from '@/lib/seo';
 
@@ -84,7 +85,9 @@ export default async function ArticlePage({ params }: PageProps) {
     [article.title, article.excerpt, article.content].filter(Boolean).join(' '),
   );
 
-  const [relatedArticles, publishedProjects] = await Promise.all([
+  const relatedGuideSlugs = relatedGuideSlugsFor(article.slug);
+
+  const [relatedArticles, publishedProjects, relatedGuides] = await Promise.all([
     db.article.findMany({
       where: {
         publishStatus: 'PUBLISHED',
@@ -121,7 +124,31 @@ export default async function ArticlePage({ params }: PageProps) {
         },
       ],
     }),
+    relatedGuideSlugs.length > 0
+      ? db.article.findMany({
+          where: {
+            publishStatus: 'PUBLISHED',
+            slug: { in: [...relatedGuideSlugs] },
+          },
+          select: {
+            id: true,
+            slug: true,
+            title: true,
+            category: true,
+          },
+        })
+      : Promise.resolve([]),
   ]);
+
+  // Guias curados (lib/related-guides.ts) na ordem do mapa; a consulta por
+  // categoria voltava vazia para os guias e a seção caía no fallback.
+  const ordemGuias = new Map<string, number>(
+    relatedGuideSlugs.map((slug, index) => [slug, index] as [string, number]),
+  );
+  const guiasRelacionados = [...relatedGuides].sort(
+    (a, b) => (ordemGuias.get(a.slug) ?? 99) - (ordemGuias.get(b.slug) ?? 99),
+  );
+  const maisConteudos = guiasRelacionados.length > 0 ? guiasRelacionados : relatedArticles;
 
   const featuredProjects = relatedProjectsForArticle(
     article.title,
@@ -273,8 +300,8 @@ export default async function ArticlePage({ params }: PageProps) {
               <div className="article-related-group">
                 <div className="eyebrow">Mais conteúdos</div>
 
-                {relatedArticles.length > 0 ? (
-                  relatedArticles.map((relatedArticle) => (
+                {maisConteudos.length > 0 ? (
+                  maisConteudos.map((relatedArticle) => (
                     <Link
                       className="article-related-link"
                       href={`/artigos/${relatedArticle.slug}`}

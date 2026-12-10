@@ -13,3 +13,17 @@ zone_name = "imoveisdealtopadraorio.com.br"
 [[routes]]
 pattern = "www.imoveisdealtopadraorio.com.br/alpha*"
 zone_name = "imoveisdealtopadraorio.com.br"
+
+# Rotas do site mãe (redirects 301/410 do mapa de 404, 10/dez/2026 — ver
+# redirects-404.js): o worker precisa ser invocado em todo o site para
+# aplicar a tabela antes da origem. O que não casa na tabela passa direto
+# para a origem, sem alteração — exceto órfãs de /artigos/ que a origem
+# responde 404, que viram 410. Mesmo worker das rotas /alpha* acima
+# (rotas mais específicas continuam valendo; não há conflito).
+[[routes]]
+pattern = "imoveisdealtopadraorio.com.br/*"
+zone_name = "imoveisdealtopadraorio.com.br"
+
+[[routes]]
+pattern = "www.imoveisdealtopadraorio.com.br/*"
+zone_name = "imoveisdealtopadraorio.com.br"

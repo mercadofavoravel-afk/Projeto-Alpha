@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  articleJsonLd,
   breadcrumbJsonLd,
   organizationJsonLd,
   projectJsonLd,
@@ -25,6 +26,23 @@ describe('structured data', () => {
 
     expect(schema['@type']).toBe('WebSite');
     expect(schema.potentialAction.target).toContain('/buscar?q={search_term_string}');
+  });
+
+  it('aponta o autor do artigo para o Quem Somos', () => {
+    process.env.NEXT_PUBLIC_SITE_URL = 'https://alpha.example.com';
+    const schema = articleJsonLd({
+      title: 'Guia de teste',
+      slug: 'guia-de-teste',
+      publishedAt: new Date('2026-12-10T00:00:00.000Z'),
+      updatedAt: new Date('2026-12-10T00:00:00.000Z'),
+    });
+
+    expect(schema.author).toMatchObject({
+      '@type': 'RealEstateAgent',
+      name: 'Imóveis de Alto Padrão Rio',
+      url: 'https://alpha.example.com/quem-somos',
+    });
+    expect(schema.publisher.url).toBe('https://alpha.example.com/');
   });
 
   it('gera breadcrumbs com URLs canônicas', () => {

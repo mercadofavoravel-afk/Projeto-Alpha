@@ -120,7 +120,7 @@ export function articleJsonLd(article: ArticleSchemaInput) {
     author: {
       '@type': 'RealEstateAgent',
       name: siteConfig.name,
-      url: buildCanonical('/'),
+      url: buildCanonical('/quem-somos'),
     },
     publisher: {
       '@type': 'RealEstateAgent',

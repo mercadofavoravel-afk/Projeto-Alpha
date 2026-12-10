@@ -7,6 +7,7 @@ import { Footer } from '@/components/Footer';
 import { Header } from '@/components/Header';
 import { TrackArticleView } from '@/components/TrackArticleView';
 import { ArticleExternalCapture } from '@/components/ArticleExternalCapture';
+import { ArticleByline } from '@/components/ArticleByline';
 import { db } from '@/lib/db';
 import { articleContentBlocks, articleContentSegments } from '@/lib/article-links';
 import { createArticleLeadSource, resolveArticleNeighborhood } from '@/lib/article-origin';
@@ -189,6 +190,8 @@ export default async function ArticlePage({ params }: PageProps) {
               {article.excerpt && <p>{article.excerpt}</p>}
 
               {formatDate(article.publishedAt) && <p>{formatDate(article.publishedAt)}</p>}
+
+              <ArticleByline />
             </div>
           </div>
         </section>

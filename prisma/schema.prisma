@@ -171,6 +171,7 @@ model User {
   rouletteEntries     LeadRouletteEntry[]
   assignedLeads       Lead[]               @relation("AssignedLeads")
   contentPlans        ContentPlan[]         @relation("ContentPlanCreator")
+  aiConnections       AiProviderConnection[]
   createdAt           DateTime             @default(now())
   updatedAt           DateTime             @updatedAt
 
@@ -431,6 +432,7 @@ model Lead {
   activities   LeadActivity[]
   externalReceipts ExternalLeadReceipt[]
   repiqueItems LeadRepiqueItem[]
+  emailCampaignRecipients EmailCampaignRecipient[]
 
   @@index([status])
   @@index([assignedToId])
@@ -471,6 +473,75 @@ model LeadRepiqueItem {
 
   @@unique([campaignId, leadId])
   @@index([campaignId, status, createdAt])
+}
+
+model EmailCampaign {
+  id String @id @default(cuid())
+  name String
+  subject String
+  bodyText String
+  // Segmento no mesmo formato dos filtros de leads (lib/lead-filters):
+  // { channel, campaign, status, responsible, q, neighborhood }
+  segment Json?
+  // DRAFT -> READY -> SENDING -> SENT | PAUSED | CANCELED
+  // Disparo real continua desligado até homologação (ver lib/email-campaign).
+  status String @default("DRAFT")
+  createdById String
+  sentAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  recipients EmailCampaignRecipient[]
+
+  @@index([status, createdAt])
+}
+
+model EmailCampaignRecipient {
+  id String @id @default(cuid())
+  campaignId String
+  campaign EmailCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  leadId String
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  email String
+  // Chave estável campanha+e-mail (lib/email-campaign): o provedor recusa
+  // duplicidade num reenvio com a mesma chave.
+  idempotencyKey String @unique
+  // PENDING -> SENT | FAILED | SKIPPED
+  status String @default("PENDING")
+  skipReason String?
+  providerId String?
+  error String?
+  sentAt DateTime?
+  createdAt DateTime @default(now())
+
+  @@unique([campaignId, leadId])
+  @@index([campaignId, status])
+}
+
+model EmailSuppression {
+  id String @id @default(cuid())
+  email String @unique
+  // unsubscribed | bounced | complained | manual
+  reason String
+  createdAt DateTime @default(now())
+
+  @@index([reason])
+}
+
+// Conexão de IA do painel BYOK: uma por usuário e provedor. A chave é do
+// próprio usuário, gravada cifrada (lib/ai-key-vault); keyHint é só a máscara.
+model AiProviderConnection {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // muse | claude | abacus | chatgpt (adapta não usa chave: sem linha aqui)
+  provider String
+  encryptedKey String
+  keyHint String
+  model String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, provider])
 }
 
 model RespondiLandingIntegration {

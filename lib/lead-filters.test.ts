@@ -1,4 +1,9 @@
-import { buildLeadWhere, parseLeadFilters, statusLabel } from './lead-filters';
+import {
+  buildLeadWhere,
+  leadWithoutNeighborhood,
+  parseLeadFilters,
+  statusLabel,
+} from './lead-filters';
 
 import { describe, expect, it } from 'vitest';
 
@@ -47,6 +52,27 @@ describe('lead filters', () => {
   it('keeps a campaign term when the campaign channel is selected', () => {
     expect(buildLeadWhere({ channel: 'campaign', campaign: 'ipanema' })).toEqual({
       utmCampaign: { contains: 'ipanema', mode: 'insensitive' },
+    });
+  });
+
+  it('searches by name, phone (also digits only) or email', () => {
+    expect(buildLeadWhere(parseLeadFilters({ q: ' (21) 90000 ' }))).toEqual({
+      OR: [
+        { name: { contains: '(21) 90000', mode: 'insensitive' } },
+        { phone: { contains: '(21) 90000' } },
+        { phone: { contains: '2190000' } },
+        { email: { contains: '(21) 90000', mode: 'insensitive' } },
+      ],
+    });
+    expect(parseLeadFilters({ q: '   ' })).toEqual({});
+  });
+
+  it('filters by neighborhood and by leads without a neighborhood', () => {
+    expect(buildLeadWhere(parseLeadFilters({ neighborhood: ' Leblon ' }))).toEqual({
+      neighborhood: { equals: 'Leblon', mode: 'insensitive' },
+    });
+    expect(buildLeadWhere({ neighborhood: leadWithoutNeighborhood })).toEqual({
+      neighborhood: null,
     });
   });
 

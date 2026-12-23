@@ -33,21 +33,48 @@ export const metadata: Metadata = {
 function AdminLinks({ role }: { role: UserRole }) {
   return (
     <>
-      <Link href="/admin">Central Nexus</Link>
+      <div className="nexus-nav-group">Início</div>
+      <Link href="/admin">Central</Link>
+
+      {hasPermission(role, 'crm:read') && (
+        <>
+          <div className="nexus-nav-group">Vendas</div>
+          <Link href="/admin/leads">Leads</Link>
+
+          {hasPermission(role, 'crm:manage') && (
+            <Link href="/admin/leads/entrada">Cadastrar e importar leads</Link>
+          )}
+          {hasPermission(role, 'crm:manage') && (
+            <Link href="/admin/campanhas-email">Disparador de e-mail</Link>
+          )}
+          {hasPermission(role, 'crm:manage') && <Link href="/admin/painel-ia">Painel de IA</Link>}
+          {hasPermission(role, 'crm:manage') && <Link href="/admin/sdr-voz">SDR de voz</Link>}
+          <Link href="/admin/leads/kanban">Funil de vendas</Link>
+
+          <Link href="/admin/agenda">Agenda e próximas ações</Link>
+          {['ADMIN', 'DIRECTOR', 'MANAGER', 'CONSULTANT'].includes(role) && (
+            <Link href="/admin/roleta">Fila de atendimento</Link>
+          )}
+          {['ADMIN', 'DIRECTOR', 'MANAGER'].includes(role) && (
+            <Link href="/admin/equipe">Equipe comercial</Link>
+          )}
+        </>
+      )}
 
       {hasPermission(role, 'catalog:write') && (
         <>
+          <div className="nexus-nav-group">Produtos e conteúdo</div>
           <Link href="/admin/empreendimentos">Empreendimentos</Link>
 
           <Link href="/admin/bairros">Bairros</Link>
 
           <Link href="/admin/incorporadoras">Incorporadoras</Link>
 
-          <Link href="/admin/fontes">Fontes</Link>
+          <Link href="/admin/fontes">Fontes de material</Link>
 
-          <Link href="/admin/discovery">Discovery</Link>
+          <Link href="/admin/discovery">Novos empreendimentos</Link>
 
-          <Link href="/admin/artigos">Artigos</Link>
+          <Link href="/admin/artigos">Artigos do site</Link>
           {['ADMIN', 'DIRECTOR'].includes(role) && (
             <Link href="/admin/artigos/desempenho">Resultados dos artigos</Link>
           )}
@@ -56,56 +83,44 @@ function AdminLinks({ role }: { role: UserRole }) {
         </>
       )}
 
-      {hasPermission(role, 'crm:read') && (
-        <>
-          <Link href="/admin/leads">Leads · Radar de oportunidades</Link>
-
-          {hasPermission(role, 'crm:manage') && (
-            <Link href="/admin/leads/entrada">Cadastro, planilhas e repique</Link>
-          )}
-          <Link href="/admin/leads/kanban">Pipeline comercial</Link>
-
-          <Link href="/admin/agenda">Agenda · Próximas ações</Link>
-          {['ADMIN', 'DIRECTOR', 'MANAGER', 'CONSULTANT'].includes(role) && (
-            <Link href="/admin/roleta">Fila inteligente · Plantões</Link>
-          )}
-          {['ADMIN', 'DIRECTOR', 'MANAGER'].includes(role) && (
-            <Link href="/admin/equipe">Equipe comercial · Squad</Link>
-          )}
-        </>
-      )}
-
       {hasPermission(role, 'media:write') && (
         <>
-          <Link href="/admin/acervo">Acervo · links e materiais</Link>
+          <div className="nexus-nav-group">Materiais</div>
+          <Link href="/admin/acervo">Acervo de materiais</Link>
 
-          <Link href="/admin/midia">Mídia</Link>
+          <Link href="/admin/midia">Fotos e vídeos</Link>
         </>
       )}
 
-      {hasPermission(role, 'analytics:read') && (
+      {(hasPermission(role, 'analytics:read') || hasPermission(role, 'crm:reports')) && (
         <>
-          <Link href="/admin/seo">SEO Mission Control</Link>
+          <div className="nexus-nav-group">Resultados</div>
+          {hasPermission(role, 'analytics:read') && (
+            <>
+              <Link href="/admin/seo">Busca no Google (SEO)</Link>
 
-          <Link href="/admin/canais">Canais orgânicos</Link>
+              <Link href="/admin/canais">Canais que trazem leads</Link>
 
-          <Link href="/admin/analytics">Analytics</Link>
+              <Link href="/admin/analytics">Relatórios</Link>
 
-          <Link href="/admin/recomendacoes">Recomendações</Link>
+              <Link href="/admin/recomendacoes">Sugestões de melhoria</Link>
+            </>
+          )}
+
+          {hasPermission(role, 'crm:reports') && (
+            <Link href="/admin/origens">De onde vêm os leads</Link>
+          )}
         </>
       )}
 
-      {hasPermission(role, 'crm:reports') && (
-        <Link href="/admin/origens">Origens e conversões</Link>
-      )}
-
+      <div className="nexus-nav-group">Configurações</div>
       {hasPermission(role, 'users:manage') && (
         <>
           <Link href="/admin/usuarios">Equipe e acessos</Link>
           <Link href="/admin/integracoes">Integrações de leads</Link>
         </>
       )}
-      <Link href="/admin/minha-conta">Senha e segurança</Link>
+      <Link href="/admin/minha-conta">Minha conta e segurança</Link>
     </>
   );
 }

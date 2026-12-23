@@ -29,6 +29,8 @@ export async function GET(request: Request) {
     campaign: url.searchParams.get('campaign') || undefined,
     status: url.searchParams.get('status') || undefined,
     responsible: url.searchParams.get('responsible') || undefined,
+    q: url.searchParams.get('q') || undefined,
+    neighborhood: url.searchParams.get('neighborhood') || undefined,
   });
 
   const leads = await db.lead.findMany({

@@ -2,7 +2,12 @@ import Link from 'next/link';
 
 import { db } from '@/lib/db';
 import { requirePermission } from '@/lib/auth';
-import { leadStatuses, parseLeadFilters, statusLabel } from '@/lib/lead-filters';
+import {
+  leadStatuses,
+  leadWithoutNeighborhood,
+  parseLeadFilters,
+  statusLabel,
+} from '@/lib/lead-filters';
 import { summarizeLeadOrigins } from '@/lib/lead-origin-summary';
 import { summarizeUnassignedCoverage } from '@/lib/lead-coverage';
 import type { DistributionCandidate } from '@/lib/lead-distribution';
@@ -10,7 +15,7 @@ import { leadPageHref, leadsPerPage, resolveLeadPage } from '@/lib/lead-paginati
 import { buildLeadListWhere, parseLeadRiskFilter } from '@/lib/lead-list-query';
 import { typologyFromMessage } from '@/lib/lead-typology';
 import { alphaPath } from '@/lib/public-path';
-import { canViewAllLeads, canViewUnassignedLeads } from '@/lib/lead-access';
+import { canViewAllLeads, canViewUnassignedLeads, leadAccessWhere } from '@/lib/lead-access';
 import { distributeUnassignedLeadsAction } from './actions';
 import { LeadRiskAlerts } from './LeadRiskAlerts';
 
@@ -37,6 +42,8 @@ export default async function LeadsPage({
     campaign?: string;
     status?: string;
     responsible?: string;
+    q?: string;
+    neighborhood?: string;
     assignment?: string;
     risk?: string;
     page?: string;
@@ -47,7 +54,7 @@ export default async function LeadsPage({
 
   const params = await searchParams;
   const filters = parseLeadFilters(params);
-  const { channel, campaign, status, responsible } = filters;
+  const { channel, campaign, status, responsible, q, neighborhood } = filters;
   const assignment = canViewUnassignedLeads(user.role) ? params.assignment : undefined;
   const risk = parseLeadRiskFilter(params.risk);
   const where = buildLeadListWhere(filters, user, assignment, risk, new Date());
@@ -57,6 +64,8 @@ export default async function LeadsPage({
   if (campaign) exportParams.set('campaign', campaign);
   if (status) exportParams.set('status', status);
   if (responsible) exportParams.set('responsible', responsible);
+  if (q) exportParams.set('q', q);
+  if (neighborhood) exportParams.set('neighborhood', neighborhood);
   if (assignment === 'unassigned' || assignment === 'assigned')
     exportParams.set('assignment', assignment);
   if (risk) exportParams.set('risk', risk);
@@ -72,6 +81,17 @@ export default async function LeadsPage({
     _count: { _all: true },
   });
   const originSummary = summarizeLeadOrigins(originGroups);
+  // Bairros que existem de verdade na base visível para esta conta.
+  const neighborhoodGroups = await db.lead.groupBy({
+    by: ['neighborhood'],
+    where: { AND: [leadAccessWhere(user), { neighborhood: { not: null } }] },
+    _count: { _all: true },
+  });
+  const neighborhoods = neighborhoodGroups
+    .flatMap((group) =>
+      group.neighborhood ? [{ name: group.neighborhood, count: group._count._all }] : [],
+    )
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
   const professionals = canViewAllLeads(user.role)
     ? await db.user.findMany({
         where:
@@ -137,7 +157,9 @@ export default async function LeadsPage({
     skip,
     take: leadsPerPage,
   });
-  const hasFilters = Boolean(channel || campaign || status || assignment || responsible || risk);
+  const hasFilters = Boolean(
+    q || neighborhood || channel || campaign || status || assignment || responsible || risk,
+  );
 
   return (
     <>
@@ -261,12 +283,30 @@ export default async function LeadsPage({
 
         <form action={alphaPath('/admin/leads')} className="editor-grid">
           <label>
-            Canal de captação
+            Buscar por nome, telefone ou e-mail
+            <input defaultValue={q} name="q" placeholder="Ex.: Maria ou 90000" />
+          </label>
+
+          <label>
+            Bairro
+            <select defaultValue={neighborhood || ''} name="neighborhood">
+              <option value="">Todos os bairros</option>
+              <option value={leadWithoutNeighborhood}>Sem bairro informado</option>
+              {neighborhoods.map((item) => (
+                <option key={item.name} value={item.name}>
+                  {item.name} ({item.count})
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label>
+            De onde veio
             <select defaultValue={channel || ''} name="channel">
-              <option value="">Todos os canais</option>
-              <option value="organic">Busca orgânica identificada</option>
-              <option value="campaign">Campanhas com UTM</option>
-              <option value="direct">Sem plataforma identificada</option>
+              <option value="">Todas as origens</option>
+              <option value="organic">Busca orgânica</option>
+              <option value="campaign">Anúncio ou campanha (UTM)</option>
+              <option value="direct">Direto ou não identificado</option>
             </select>
           </label>
 

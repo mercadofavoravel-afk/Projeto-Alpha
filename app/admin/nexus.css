@@ -88,6 +88,16 @@
   flex: 1;
   align-content: start;
 }
+.nexus-nav-group {
+  font-size: 9px;
+  letter-spacing: 2.5px;
+  color: #7185a6;
+  padding: 14px 14px 5px;
+  text-transform: uppercase;
+}
+.nexus-nav-group:first-child {
+  padding-top: 0;
+}
 .nexus .nexus-nav a {
   padding: 11px 13px;
   border-radius: 8px;

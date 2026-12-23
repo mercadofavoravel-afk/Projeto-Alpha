@@ -433,6 +433,7 @@ model Lead {
   externalReceipts ExternalLeadReceipt[]
   repiqueItems LeadRepiqueItem[]
   emailCampaignRecipients EmailCampaignRecipient[]
+  voiceCallItems VoiceCallItem[]
 
   @@index([status])
   @@index([assignedToId])
@@ -542,6 +543,60 @@ model AiProviderConnection {
   updatedAt DateTime @updatedAt
 
   @@unique([userId, provider])
+}
+
+model VoiceCallCampaign {
+  id String @id @default(cuid())
+  name String
+  // ana-julia | emily (lib/voice-sdr)
+  agentId String
+  product String
+  script String
+  dailyCapPerLine Int @default(40)
+  // Segmento no mesmo formato dos filtros de leads (lib/lead-filters)
+  segment Json?
+  // DRAFT -> READY -> CALLING -> DONE | PAUSED | CANCELED
+  // Discagem real desligada até homologação + provedor configurado.
+  status String @default("DRAFT")
+  createdById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  items VoiceCallItem[]
+
+  @@index([status, createdAt])
+}
+
+model VoiceCallItem {
+  id String @id @default(cuid())
+  campaignId String
+  campaign VoiceCallCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  leadId String
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  phone String
+  // PENDING -> CALLING -> ANSWERED | NO_ANSWER | VOICEMAIL | INVALID | NOT_LOCATED | SKIPPED
+  status String @default("PENDING")
+  skipReason String?
+  attempts Int @default(0)
+  nextAttemptAt DateTime?
+  // quente | morno | frio | optout (lib/voice-sdr rankQualification)
+  ranking String?
+  transcript String?
+  recordingUrl String?
+  nextStep String?
+  calledAt DateTime?
+  createdAt DateTime @default(now())
+
+  @@unique([campaignId, leadId])
+  @@index([campaignId, status])
+  @@index([phone])
+}
+
+// "Não ligar mais": bloqueio definitivo por telefone, vale para toda campanha.
+model VoiceCallOptOut {
+  id String @id @default(cuid())
+  phone String @unique
+  reason String @default("requested")
+  createdAt DateTime @default(now())
 }
 
 model RespondiLandingIntegration {

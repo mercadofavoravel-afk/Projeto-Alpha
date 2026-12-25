@@ -49,6 +49,9 @@ function AdminLinks({ role }: { role: UserRole }) {
           )}
           {hasPermission(role, 'crm:manage') && <Link href="/admin/painel-ia">Painel de IA</Link>}
           {hasPermission(role, 'crm:manage') && <Link href="/admin/sdr-voz">SDR de voz</Link>}
+          {hasPermission(role, 'crm:manage') && (
+            <Link href="/admin/disparador-whatsapp">Disparador de WhatsApp</Link>
+          )}
           <Link href="/admin/leads/kanban">Funil de vendas</Link>
 
           <Link href="/admin/agenda">Agenda e próximas ações</Link>

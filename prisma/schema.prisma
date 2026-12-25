@@ -434,6 +434,7 @@ model Lead {
   repiqueItems LeadRepiqueItem[]
   emailCampaignRecipients EmailCampaignRecipient[]
   voiceCallItems VoiceCallItem[]
+  whatsappCampaignItems WhatsappCampaignItem[]
 
   @@index([status])
   @@index([assignedToId])
@@ -593,6 +594,64 @@ model VoiceCallItem {
 
 // "Não ligar mais": bloqueio definitivo por telefone, vale para toda campanha.
 model VoiceCallOptOut {
+  id String @id @default(cuid())
+  phone String @unique
+  reason String @default("requested")
+  createdAt DateTime @default(now())
+}
+
+// Disparador de WhatsApp (24/dez/2026): dois modos — official (API oficial,
+// risco menor) e unofficial (sem API oficial, risco maior de banimento,
+// aceite escrito obrigatório, teto baixo e espaçamento mínimo).
+// Envio real desligado até homologação + provedor + conferência do número.
+model WhatsappCampaign {
+  id String @id @default(cuid())
+  name String
+  // official | unofficial (lib/whatsapp-campaign)
+  mode String
+  message String
+  mediaUrl String?
+  dailyCap Int @default(50)
+  spacingSeconds Int @default(0)
+  // Aceite do aviso de risco registrado no rascunho (obrigatório no unofficial)
+  riskAccepted Boolean @default(false)
+  // Segmento no mesmo formato dos filtros de leads (lib/lead-filters)
+  segment Json?
+  // DRAFT -> READY -> SENDING -> SENT | PAUSED | CANCELED
+  status String @default("DRAFT")
+  createdById String
+  sentAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  items WhatsappCampaignItem[]
+
+  @@index([status, createdAt])
+}
+
+model WhatsappCampaignItem {
+  id String @id @default(cuid())
+  campaignId String
+  campaign WhatsappCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  leadId String
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  phone String
+  // Chave estável campanha+telefone (lib/whatsapp-campaign)
+  idempotencyKey String @unique
+  // PENDING -> SENT | FAILED | SKIPPED
+  status String @default("PENDING")
+  skipReason String?
+  providerId String?
+  error String?
+  sentAt DateTime?
+  createdAt DateTime @default(now())
+
+  @@unique([campaignId, leadId])
+  @@index([campaignId, status])
+  @@index([phone])
+}
+
+// "Não mandar mais": bloqueio definitivo por telefone, vale para toda campanha.
+model WhatsappOptOut {
   id String @id @default(cuid())
   phone String @unique
   reason String @default("requested")

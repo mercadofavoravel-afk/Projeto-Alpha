@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { db } from '@/lib/db';
 import { requirePermission } from '@/lib/auth';
 export const dynamic = 'force-dynamic';
@@ -11,21 +10,14 @@ export default async function Page() {
     take: 100,
   });
   return (
-    <div className="admin">
-      <aside className="side">
-        <div className="brand">
-          ALPHA ADMIN<small>RECOMENDAÇÕES</small>
-        </div>
-        <Link href="/admin">Visão geral</Link>
-        <Link href="/admin/recomendacoes">Recomendações</Link>
-        <Link href="/admin/analytics">Analytics</Link>
-      </aside>
-      <main className="main">
-        <div className="eyebrow">Motor de recomendação</div>
-        <h1>Perfis gerados</h1>
-        <div className="notice">
-          Resultados servem como apoio à curadoria e não representam garantia financeira.
-        </div>
+    <>
+      <div className="eyebrow">Resultados</div>
+      <h1>Perfis de recomendação</h1>
+      <p>
+        Perfis que a busca guiada do site gerou para os visitantes, com o empreendimento mais
+        recomendado para cada um. Serve de apoio à curadoria — não é garantia de resultado.
+      </p>
+      <div className="table-wrap">
         <table className="table">
           <thead>
             <tr>
@@ -48,7 +40,7 @@ export default async function Page() {
             ))}
           </tbody>
         </table>
-      </main>
-    </div>
+      </div>
+    </>
   );
 }

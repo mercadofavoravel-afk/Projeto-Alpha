@@ -9,6 +9,7 @@ import { AssignmentForm } from './AssignmentForm';
 import { leadAccessWhere } from '@/lib/lead-access';
 import { hasPermission } from '@/lib/permissions';
 import { FollowUpActions } from '@/app/admin/agenda/FollowUpActions';
+import { projectForLead } from '@/lib/lead-project';
 import { createWhatsAppHref, getFollowUpMessage } from '@/lib/whatsapp-follow-up';
 import { leadNotificationStatus } from '@/lib/lead-notification';
 import { retryLeadNotificationAction } from '../actions';
@@ -106,6 +107,16 @@ export default async function LeadDetailPage({
 
   const notification = await leadNotificationStatus(lead.id);
 
+  const projects = await db.project.findMany({
+    select: { id: true, slug: true, name: true, shortName: true },
+    orderBy: { name: 'asc' },
+  });
+  const interestProject = projectForLead(lead, projects);
+  const whatsappHref = createWhatsAppHref(
+    lead.phone,
+    getFollowUpMessage(null, lead.name, lead.neighborhood),
+  );
+
   const submission = await db.analyticsEvent.findFirst({
     where: {
       name: 'lead_submitted',
@@ -164,6 +175,20 @@ export default async function LeadDetailPage({
         <Link className="btn" href="/admin/leads">
           Voltar para leads
         </Link>
+      </div>
+
+      <div className="lead-quick-actions" aria-label="Ações rápidas do lead">
+        <a className="btn" href={whatsappHref} target="_blank" rel="noreferrer">
+          Conversar no WhatsApp
+        </a>
+        {interestProject && (
+          <Link className="btn btn-ghost" href={`/empreendimentos/${interestProject.slug}`}>
+            Ver material: {interestProject.shortName || interestProject.name}
+          </Link>
+        )}
+        <a className="btn btn-ghost" href="#registrar">
+          Registrar contato
+        </a>
       </div>
 
       {hasPermission(user.role, 'crm:assign') ? (
@@ -262,6 +287,17 @@ export default async function LeadDetailPage({
               <dt>Fonte</dt>
               <dd>{lead.source || 'Não informado'}</dd>
             </div>
+            {interestProject && (
+              <div>
+                <dt>Empreendimento de interesse</dt>
+                <dd>
+                  {interestProject.name}{' '}
+                  <Link href={`/empreendimentos/${interestProject.slug}`}>Ver material</Link>
+                  {' · '}
+                  <Link href={`/admin/empreendimentos/${interestProject.id}`}>Editar no admin</Link>
+                </dd>
+              </div>
+            )}
             {lead.articleSlug && (
               <div>
                 <dt>Artigo de origem</dt>
@@ -342,7 +378,7 @@ export default async function LeadDetailPage({
         </section>
       )}
 
-      <section className="admin-card">
+      <section className="admin-card" id="registrar">
         <div className="eyebrow">Nova atividade</div>
         <h2>Registrar acompanhamento</h2>
 

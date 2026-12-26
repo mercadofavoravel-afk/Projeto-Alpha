@@ -193,13 +193,13 @@ export default async function BooksPage() {
       <p>
         <Link href="/admin/acervo">Abrir acervo de books e links por incorporadora</Link>
       </p>
-      <div className="eyebrow">Ingestão documental</div>
+      <div className="eyebrow">Materiais</div>
 
-      <h1>Books</h1>
+      <h1>Books dos empreendimentos</h1>
 
       <div className="notice">
-        Cadastre fontes de inteligência para que o Alpha possa processar informações e reutilizá-las
-        em empreendimentos, bairros, busca e SEO.
+        Cadastre o link de um book (PDF ou página) para o sistema ler o conteúdo e aproveitar as
+        informações nos empreendimentos, bairros, busca e SEO.
       </div>
 
       <section className="source-card">

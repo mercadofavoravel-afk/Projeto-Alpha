@@ -111,20 +111,14 @@ export function RoulettePanel() {
     <>
       <section className="panel">
         <h2>Como participar</h2>
-        <p>
-          Faça check-in em cada plantão. As inscrições abrem 30 minutos antes. A ordem é sorteada
-          uma vez no início; entradas posteriores vão para o fim. Sair e voltar mantém sua posição.
-        </p>
-        <p>
-          Mantenha o CRM aberto e visível para permanecer online. Após três minutos sem conexão ou
-          com o painel em segundo plano, você deixa de receber até voltar. É possível acessar de
-          dentro ou fora da empresa.
-        </p>
-        <p>
-          O rodízio respeita bairros, disponibilidade e limite de leads. No intervalo entre turnos
-          ou sem participante elegível, os contatos ficam aguardando. Todos os horários são de
-          Brasília.
-        </p>
+        <ul>
+          <li>Toque em “Check-in” no plantão — as inscrições abrem 30 minutos antes de começar.</li>
+          <li>
+            Deixe o CRM aberto e visível: depois de 3 minutos fora da tela, você para de receber até
+            voltar.
+          </li>
+          <li>Sem ninguém de plantão, os leads ficam aguardando na fila. Horários de Brasília.</li>
+        </ul>
         {!state.canReceive && (
           <p className="notice">
             Seu recebimento está desabilitado. A gestão precisa habilitá-lo para você participar.
@@ -163,6 +157,25 @@ export function RoulettePanel() {
               : 'Intervalo entre plantões.'}
             {queue.pending !== null && ` ${queue.pending} lead(s) aguardando nesta fila.`}
           </p>
+          {(() => {
+            const now = Date.now();
+            const currentSession = queue.sessions.find(
+              (s) => new Date(s.startsAt).getTime() <= now && now <= new Date(s.endsAt).getTime(),
+            );
+            const receiving = currentSession
+              ? currentSession.entries.filter((e) => e.online && !e.checkedOut).length
+              : 0;
+            return (
+              <p>
+                <strong>Recebendo agora:</strong>{' '}
+                {queue.enabled
+                  ? receiving > 0
+                    ? `${receiving} corretor(es) de plantão nesta fila.`
+                    : 'ninguém de plantão nesta fila no momento.'
+                  : 'fila pausada — leads novos ficam aguardando.'}
+              </p>
+            );
+          })()}
           <div className="button-row">
             <button
               className="btn"
@@ -176,7 +189,7 @@ export function RoulettePanel() {
               disabled={busy}
               onClick={() => void send({ action: 'checkout', id: queue.id })}
             >
-              Sair dos plantões desta fila
+              Sair do plantão
             </button>
             {state.canManage && (
               <button

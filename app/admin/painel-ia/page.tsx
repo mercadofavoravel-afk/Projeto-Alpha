@@ -24,7 +24,7 @@ export default async function Page({
   return (
     <main>
       <div className="eyebrow">CRM · Inteligência</div>
-      <h1>Painel de IA</h1>
+      <h1>IA: chaves e provedores</h1>
       <p>
         Conecte a <strong>sua</strong> inteligência artificial para ela ajudar com ideias de artigo,
         conteúdo e prospecção usando o conhecimento da sua empresa. A conta e o custo de cada IA são

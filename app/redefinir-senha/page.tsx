@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import '../login/nexus-login.css';
 import { resetPasswordAction } from './actions';
 
 export default async function Page({
@@ -8,7 +9,7 @@ export default async function Page({
 }) {
   const q = await searchParams;
   return (
-    <main className="login-shell">
+    <main className="login-shell nexus-login">
       <form className="login-card" action={resetPasswordAction}>
         <div className="eyebrow">Segurança</div>
         <h1>Definir nova senha</h1>

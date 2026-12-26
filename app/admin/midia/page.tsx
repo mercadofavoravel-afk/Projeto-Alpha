@@ -39,7 +39,7 @@ export default async function MediaPage() {
 
   return (
     <>
-      <div className="eyebrow">Digital Asset Management</div>
+      <div className="eyebrow">Materiais</div>
       <h1>Biblioteca de mídia</h1>
 
       <div className="notice">

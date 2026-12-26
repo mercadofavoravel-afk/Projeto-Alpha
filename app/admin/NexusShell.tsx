@@ -19,12 +19,12 @@ export function NexusShell({
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [light, setLight] = useState(true);
+  const [light, setLight] = useState(false);
   const nav = useRef<HTMLElement>(null);
   const pathname = usePathname();
 
   useEffect(() => {
-    setLight(localStorage.getItem('alpha-nexus-theme-site') !== 'dark');
+    setLight(localStorage.getItem('alpha-nexus-theme-site') === 'light');
     setCollapsed(localStorage.getItem('alpha-nexus-sidebar') === 'collapsed');
   }, []);
   useEffect(() => {

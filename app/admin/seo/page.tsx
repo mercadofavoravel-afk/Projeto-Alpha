@@ -203,9 +203,9 @@ export default async function SeoMissionControlPage() {
 
   return (
     <>
-      <div className="eyebrow">SEO Mission Control</div>
+      <div className="eyebrow">Resultados</div>
 
-      <h1>Saúde orgânica</h1>
+      <h1>Como o site aparece no Google</h1>
 
       <p>
         Controle as páginas que podem gerar tráfego orgânico, priorize correções e publique somente

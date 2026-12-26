@@ -46,11 +46,11 @@ export default async function AnalyticsPage() {
 
   return (
     <>
-      <div className="eyebrow">Inteligência de produto</div>
+      <div className="eyebrow">Resultados</div>
 
       <div className="head">
         <div>
-          <h1>Analytics</h1>
+          <h1>Desempenho do site</h1>
           <p>Visão consolidada de comportamento, recomendação e conversão.</p>
         </div>
       </div>

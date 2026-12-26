@@ -394,7 +394,7 @@ export default function SourcesPage() {
       </p>
       <div className="eyebrow">Inteligência de mercado</div>
 
-      <h1>Fontes</h1>
+      <h1>Fontes de lançamentos</h1>
 
       <p className="sources-intro">
         O Alpha monitora fontes aprovadas para descobrir empreendimentos, bairros, documentos e

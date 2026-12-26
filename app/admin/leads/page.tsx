@@ -13,11 +13,14 @@ import { summarizeUnassignedCoverage } from '@/lib/lead-coverage';
 import type { DistributionCandidate } from '@/lib/lead-distribution';
 import { leadPageHref, leadsPerPage, resolveLeadPage } from '@/lib/lead-pagination';
 import { buildLeadListWhere, parseLeadRiskFilter } from '@/lib/lead-list-query';
+import { projectForLead } from '@/lib/lead-project';
 import { typologyFromMessage } from '@/lib/lead-typology';
 import { alphaPath } from '@/lib/public-path';
 import { canViewAllLeads, canViewUnassignedLeads, leadAccessWhere } from '@/lib/lead-access';
+import { createWhatsAppHref, getFollowUpMessage } from '@/lib/whatsapp-follow-up';
 import { distributeUnassignedLeadsAction } from './actions';
 import { LeadRiskAlerts } from './LeadRiskAlerts';
+import { ScrollToResults } from './ScrollToResults';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,6 +31,7 @@ type LeadItem = {
   objective: string;
   neighborhood: string | null;
   source: string | null;
+  articleSlug: string | null;
   message: string | null;
   status: string;
   _count: { activities: number };
@@ -147,19 +151,26 @@ export default async function LeadsPage({
       )
     : null;
   const { page, totalPages, skip } = resolveLeadPage(params.page, originSummary.total);
-  const leads = await db.lead.findMany({
-    where,
-    include: {
-      assignedTo: { select: { name: true, email: true } },
-      _count: { select: { activities: true } },
-    },
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    skip,
-    take: leadsPerPage,
-  });
+  const [leads, projects] = await Promise.all([
+    db.lead.findMany({
+      where,
+      include: {
+        assignedTo: { select: { name: true, email: true } },
+        _count: { select: { activities: true } },
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      skip,
+      take: leadsPerPage,
+    }),
+    db.project.findMany({
+      select: { id: true, slug: true, name: true, shortName: true },
+      orderBy: { name: 'asc' },
+    }),
+  ]);
   const hasFilters = Boolean(
     q || neighborhood || channel || campaign || status || assignment || responsible || risk,
   );
+  const columnCount = canViewAllLeads(user.role) ? 11 : 10;
 
   return (
     <>
@@ -187,90 +198,7 @@ export default async function LeadsPage({
         </div>
       )}
 
-      <LeadRiskAlerts user={user} />
-
-      {coverage && (
-        <section className="admin-card">
-          <div className="head">
-            <div>
-              <div className="eyebrow">Cobertura da equipe</div>
-              <h2>Leads sem responsável por região</h2>
-              <p>Fila aberta da empresa, independentemente dos filtros desta página.</p>
-            </div>
-            <Link className="btn btn-ghost" href="/admin/usuarios">
-              Gerenciar equipe
-            </Link>
-          </div>
-          <div className="kpis">
-            <div className="kpi">
-              <b>{coverage.total}</b>
-              Leads aguardando distribuição
-            </div>
-            <div className="kpi">
-              <b>{coverage.withoutCoverage}</b>
-              Sem profissional elegível
-            </div>
-          </div>
-          {coverage.total > 0 ? (
-            <div className="table-wrap">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Região</th>
-                    <th>Na fila</th>
-                    <th>Mais antigo</th>
-                    <th>Profissionais disponíveis</th>
-                    <th>Vagas livres</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {coverage.regions.map((region) => (
-                    <tr key={region.region}>
-                      <td>{region.region}</td>
-                      <td>{region.count}</td>
-                      <td>
-                        {region.oldestAt
-                          ? new Intl.DateTimeFormat('pt-BR', {
-                              dateStyle: 'short',
-                              timeZone: 'America/Sao_Paulo',
-                            }).format(region.oldestAt)
-                          : '—'}
-                      </td>
-                      <td>{region.availableProfessionals || 'Sem cobertura'}</td>
-                      <td>{region.freeCapacity}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p>Não há leads abertos sem responsável.</p>
-          )}
-          {coverage.withoutCoverage > 0 && (
-            <p>
-              Cadastre um profissional para a região ou confirme com a equipe quem pode atendê-la.
-              Revise manualmente os leads antigos antes do contato.
-            </p>
-          )}
-        </section>
-      )}
-
-      {coverage && coverage.total > 0 && (
-        <form action={distributeUnassignedLeadsAction} className="admin-card">
-          <div className="head">
-            <div>
-              <div className="eyebrow">Fila comercial</div>
-              <h2>Distribuição assistida</h2>
-              <p>
-                Distribui até 25 leads sem responsável por disponibilidade, capacidade e região.
-              </p>
-            </div>
-            <button className="btn" type="submit">
-              Distribuir fila
-            </button>
-          </div>
-        </form>
-      )}
+      {hasFilters && <ScrollToResults />}
 
       <section className="admin-card">
         <div className="head">
@@ -281,7 +209,7 @@ export default async function LeadsPage({
           {hasFilters && <span>Filtros ativos</span>}
         </div>
 
-        <form action={alphaPath('/admin/leads')} className="editor-grid">
+        <form action={`${alphaPath('/admin/leads')}#resultados`} className="editor-grid">
           <label>
             Buscar por nome, telefone ou e-mail
             <input defaultValue={q} name="q" placeholder="Ex.: Maria ou 90000" />
@@ -384,6 +312,201 @@ export default async function LeadsPage({
         </form>
       </section>
 
+      <section className="admin-card" id="resultados">
+        <div className="head">
+          <div>
+            <div className="eyebrow">Resultados</div>
+            <h2>{hasFilters ? 'Leads do filtro' : 'Leads'}</h2>
+          </div>
+          <span>
+            {originSummary.total > 0
+              ? `Exibindo ${skip + 1}–${skip + leads.length} de ${originSummary.total}`
+              : 'Nenhum lead neste filtro'}
+          </span>
+        </div>
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Nome</th>
+                <th>Telefone</th>
+                <th>Objetivo</th>
+                <th>Tipologia</th>
+                <th>Origem</th>
+                <th>Região</th>
+                <th>Status</th>
+                <th>Corretor</th>
+                {canViewAllLeads(user.role) && <th>Distribuição</th>}
+                <th>Atividades</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {leads.length === 0 ? (
+                <tr>
+                  <td colSpan={columnCount}>Nenhum lead encontrado para estes filtros.</td>
+                </tr>
+              ) : (
+                leads.map((lead: LeadItem) => {
+                  const project = projectForLead(lead, projects);
+                  return (
+                    <tr key={lead.id}>
+                      <td>
+                        <Link href={`/admin/leads/${lead.id}`}>{lead.name}</Link>
+                      </td>
+                      <td>{lead.phone}</td>
+                      <td>{lead.objective}</td>
+                      <td>{typologyFromMessage(lead.message) || '—'}</td>
+                      <td>{lead.source || 'Site'}</td>
+                      <td>{lead.neighborhood || 'Rio de Janeiro'}</td>
+                      <td>{statusLabel(lead.status)}</td>
+                      <td>
+                        {lead.assignedTo?.name || lead.assignedTo?.email || 'Sem responsável'}
+                      </td>
+                      {canViewAllLeads(user.role) && (
+                        <td>
+                          <Link href={`/admin/leads/${lead.id}`}>
+                            {lead.assignedTo ? 'Transferir' : 'Atribuir corretor'}
+                          </Link>
+                        </td>
+                      )}
+                      <td>{lead._count.activities}</td>
+                      <td>
+                        <div className="lead-actions">
+                          <a
+                            href={createWhatsAppHref(
+                              lead.phone,
+                              getFollowUpMessage(null, lead.name, lead.neighborhood),
+                            )}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            WhatsApp
+                          </a>
+                          {project && (
+                            <Link href={`/empreendimentos/${project.slug}`}>Material</Link>
+                          )}
+                          <Link href={`/admin/leads/${lead.id}#registrar`}>Registrar</Link>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+        {totalPages > 1 && (
+          <nav aria-label="Páginas de leads">
+            {page > 1 && (
+              <Link
+                className="btn btn-ghost"
+                href={`${leadPageHref(exportParams, page - 1)}#resultados`}
+              >
+                Página anterior
+              </Link>
+            )}{' '}
+            <span>
+              Página {page} de {totalPages}
+            </span>{' '}
+            {page < totalPages && (
+              <Link
+                className="btn btn-ghost"
+                href={`${leadPageHref(exportParams, page + 1)}#resultados`}
+              >
+                Próxima página
+              </Link>
+            )}
+          </nav>
+        )}
+      </section>
+
+      <LeadRiskAlerts user={user} />
+
+      {coverage && (
+        <section className="admin-card">
+          <div className="head">
+            <div>
+              <div className="eyebrow">Cobertura da equipe</div>
+              <h2>Leads sem responsável por região</h2>
+              <p>Fila aberta da empresa, independentemente dos filtros desta página.</p>
+            </div>
+            <Link className="btn btn-ghost" href="/admin/profissionais">
+              Gerenciar equipe
+            </Link>
+          </div>
+          <div className="kpis">
+            <div className="kpi">
+              <b>{coverage.total}</b>
+              Leads aguardando distribuição
+            </div>
+            <div className="kpi">
+              <b>{coverage.withoutCoverage}</b>
+              Sem profissional elegível
+            </div>
+          </div>
+          {coverage.total > 0 ? (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Região</th>
+                    <th>Na fila</th>
+                    <th>Mais antigo</th>
+                    <th>Profissionais disponíveis</th>
+                    <th>Vagas livres</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {coverage.regions.map((region) => (
+                    <tr key={region.region}>
+                      <td>{region.region}</td>
+                      <td>{region.count}</td>
+                      <td>
+                        {region.oldestAt
+                          ? new Intl.DateTimeFormat('pt-BR', {
+                              dateStyle: 'short',
+                              timeZone: 'America/Sao_Paulo',
+                            }).format(region.oldestAt)
+                          : '—'}
+                      </td>
+                      <td>{region.availableProfessionals || 'Sem cobertura'}</td>
+                      <td>{region.freeCapacity}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p>Não há leads abertos sem responsável.</p>
+          )}
+          {coverage.withoutCoverage > 0 && (
+            <p>
+              Cadastre um profissional para a região ou confirme com a equipe quem pode atendê-la.
+              Revise manualmente os leads antigos antes do contato.
+            </p>
+          )}
+        </section>
+      )}
+
+      {coverage && coverage.total > 0 && (
+        <form action={distributeUnassignedLeadsAction} className="admin-card">
+          <div className="head">
+            <div>
+              <div className="eyebrow">Fila comercial</div>
+              <h2>Distribuição assistida</h2>
+              <p>
+                Distribui até 25 leads sem responsável por disponibilidade, capacidade e região.
+              </p>
+            </div>
+            <button className="btn" type="submit">
+              Distribuir fila
+            </button>
+          </div>
+        </form>
+      )}
+
       <section className="admin-card">
         <div className="head">
           <div>
@@ -437,81 +560,6 @@ export default async function LeadsPage({
           <p>Os primeiros leads de conteúdo aparecerão aqui com conteúdo e região.</p>
         )}
       </section>
-
-      <p>
-        {originSummary.total > 0
-          ? `Exibindo ${skip + 1}–${skip + leads.length} de ${originSummary.total} leads neste filtro.`
-          : 'Nenhum lead neste filtro.'}{' '}
-        Os indicadores acima consideram todos os registros visíveis para a sua conta.
-      </p>
-      <div className="table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Nome</th>
-              <th>Telefone</th>
-              <th>Objetivo</th>
-              <th>Tipologia</th>
-              <th>Origem</th>
-              <th>Região</th>
-              <th>Status</th>
-              <th>Corretor</th>
-              {canViewAllLeads(user.role) && <th>Distribuição</th>}
-              <th>Atividades</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {leads.length === 0 ? (
-              <tr>
-                <td colSpan={canViewAllLeads(user.role) ? 10 : 9}>
-                  Nenhum lead encontrado para estes filtros.
-                </td>
-              </tr>
-            ) : (
-              leads.map((lead: LeadItem) => (
-                <tr key={lead.id}>
-                  <td>
-                    <Link href={`/admin/leads/${lead.id}`}>{lead.name}</Link>
-                  </td>
-                  <td>{lead.phone}</td>
-                  <td>{lead.objective}</td>
-                  <td>{typologyFromMessage(lead.message) || '—'}</td>
-                  <td>{lead.source || 'Site'}</td>
-                  <td>{lead.neighborhood || 'Rio de Janeiro'}</td>
-                  <td>{statusLabel(lead.status)}</td>
-                  <td>{lead.assignedTo?.name || lead.assignedTo?.email || 'Sem responsável'}</td>
-                  {canViewAllLeads(user.role) && (
-                    <td>
-                      <Link href={`/admin/leads/${lead.id}`}>
-                        {lead.assignedTo ? 'Transferir' : 'Atribuir corretor'}
-                      </Link>
-                    </td>
-                  )}
-                  <td>{lead._count.activities}</td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-      {totalPages > 1 && (
-        <nav aria-label="Páginas de leads">
-          {page > 1 && (
-            <Link className="btn btn-ghost" href={leadPageHref(exportParams, page - 1)}>
-              Página anterior
-            </Link>
-          )}{' '}
-          <span>
-            Página {page} de {totalPages}
-          </span>{' '}
-          {page < totalPages && (
-            <Link className="btn btn-ghost" href={leadPageHref(exportParams, page + 1)}>
-              Próxima página
-            </Link>
-          )}
-        </nav>
-      )}
     </>
   );
 }

@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next';
 
 import { ARTICLE_REDIRECTS } from './lib/article-redirects';
+import { MOTHER_SITE_REDIRECTS } from './lib/mother-site-redirects';
 
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -28,7 +29,9 @@ const nextConfig: NextConfig = {
     return [
       {
         source: '/sobre',
-        destination: '/quem-somos',
+        // Antes apontava para /quem-somos; com o desligamento da vitrine
+        // pública (26/dez/2026), vai direto para a home do site mãe.
+        destination: 'https://imoveisdealtopadraorio.com.br/',
         permanent: true,
       },
       // Onda 1 de consolidação dos artigos (368 redirects 301): cada
@@ -37,6 +40,17 @@ const nextConfig: NextConfig = {
       // ATENÇÃO: só ativar junto com a publicação de cada guia — hoje os
       // guias ainda não existem como artigos publicados (ver plano, §4).
       ...ARTICLE_REDIRECTS.map((entry) => ({
+        source: entry.source,
+        destination: entry.destination,
+        permanent: true,
+      })),
+      // Desligamento da vitrine pública do /alpha (decisão de 26/dez/2026):
+      // toda rota pública fora do CRM redireciona para o equivalente no
+      // site mãe (ou para a home dele). Os micro-artigos da Onda 1 caem
+      // primeiro no redirect do guia (acima) e de lá neste mapa. Ver
+      // lib/mother-site-redirects.ts para a tabela e as exclusões
+      // (/admin, /login, /api, /descadastrar-email etc. ficam intocados).
+      ...MOTHER_SITE_REDIRECTS.map((entry) => ({
         source: entry.source,
         destination: entry.destination,
         permanent: true,

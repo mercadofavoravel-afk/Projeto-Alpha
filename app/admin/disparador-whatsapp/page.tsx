@@ -1,10 +1,12 @@
 import { requirePermission } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { leadStatuses, statusLabel } from '@/lib/lead-filters';
 import {
   WHATSAPP_MODE_INFO,
   officialProviderConfigured,
   renderWhatsappMessage,
 } from '@/lib/whatsapp-campaign';
+import { FlowSteps } from '../FlowSteps';
 
 import { createWhatsappCampaignDraft, prepareWhatsappCampaignQueue } from './actions';
 
@@ -17,6 +19,13 @@ const statusLabels: Record<string, string> = {
   SENT: 'Enviada',
   PAUSED: 'Pausada',
   CANCELED: 'Cancelada',
+};
+
+const modePlain: Record<string, string> = {
+  official:
+    'Usa o número oficial aprovado pela Meta. É o jeito mais seguro, com limites maiores de envio.',
+  unofficial:
+    'Usa um número comum, sem aprovação da Meta. O risco de banimento é maior: teto de 100 por dia, 30 segundos entre envios e só para quem já tem relação com a empresa.',
 };
 
 export default async function Page({
@@ -41,35 +50,32 @@ export default async function Page({
   const officialReady = officialProviderConfigured(process.env);
   const previewExample = campaigns[0]
     ? renderWhatsappMessage(campaigns[0].message, { name: 'Maria Silva', neighborhood: 'Barra' })
-    : null;
+    : renderWhatsappMessage(
+        'Olá, {{primeiro_nome}}! Temos novidades em {{bairro}} que combinam com o seu perfil. Posso te mandar?',
+        { name: 'Maria Silva', neighborhood: 'Barra' },
+      );
 
   return (
     <main>
-      <div className="eyebrow">CRM · Prospecção</div>
-      <h1>Disparador de WhatsApp</h1>
+      <div className="eyebrow">CRM · Campanhas</div>
+      <h1>Campanhas de WhatsApp</h1>
       <p>
-        Monte a campanha, confira a prévia e prepare a fila: quem entra e quem ficou de fora fica
-        registrado, com o motivo. Quem pediu para parar entra na lista de “não mandar mais” e nunca
-        mais recebe: hoje são {optOutTotal} telefones bloqueados.
+        Envie uma mensagem para um grupo de leads em quatro passos simples. Quem pediu para não
+        receber nunca entra na fila — hoje são {optOutTotal} telefones bloqueados.
       </p>
       <p>
-        <strong>Envio real desligado:</strong> esta ferramenta ainda não manda mensagem para
-        ninguém. O envio só liga depois da homologação, com o provedor configurado e o número da
-        campanha conferido — nenhum número é trocado nem alternado por aqui.
+        <strong>Envio real desligado:</strong> por enquanto a ferramenta só monta a campanha e
+        prepara a fila. Nada é enviado a ninguém até a homologação.
       </p>
-      {WHATSAPP_MODE_INFO.map((m) => (
-        <p key={m.id}>
-          <strong>{m.label}:</strong> {m.riskText}
-          {m.id === 'official' &&
-            (officialReady
-              ? ' As credenciais da API oficial estão configuradas.'
-              : ' As credenciais da API oficial ainda não estão configuradas — o espaço para plugar está pronto.')}
-        </p>
-      ))}
-      <p>
-        Horário para iniciar conversa: segunda a sábado, 9h–19h. Nunca domingo. No modo sem API
-        oficial, teto de 100 mensagens por dia e pelo menos 30 segundos entre cada envio.
-      </p>
+
+      <FlowSteps
+        steps={[
+          'Escolha quem recebe',
+          'Escreva a mensagem',
+          'Veja a prévia',
+          'Prepare a fila e confira',
+        ]}
+      />
 
       {q.erro && (
         <div className="notice">
@@ -78,24 +84,131 @@ export default async function Page({
         </div>
       )}
       {q.criada && (
-        <div className="notice">Campanha criada como rascunho. Agora prepare a fila.</div>
+        <div className="notice">Campanha criada como rascunho. Agora prepare a fila (passo 4).</div>
       )}
       {q.fila && (
         <div className="notice">
           Fila preparada: quem entra e quem ficou de fora foi registrado.
         </div>
       )}
-      {previewExample && (
-        <section className="admin-card">
-          <h2>Prévia (campanha mais recente, exemplo)</h2>
-          <p>{previewExample}</p>
-        </section>
-      )}
 
       <section className="admin-card">
-        <h2>Campanhas de WhatsApp</h2>
+        <h2>De onde sai a mensagem (modo de envio)</h2>
+        <div className="mode-grid">
+          {WHATSAPP_MODE_INFO.map((m) => (
+            <div className="mode-card" key={m.id}>
+              <strong>{m.label}</strong>
+              <p>{modePlain[m.id] ?? m.riskText}</p>
+              {m.id === 'official' && (
+                <p>
+                  {officialReady
+                    ? 'As credenciais da API oficial já estão configuradas.'
+                    : 'As credenciais da API oficial ainda não foram configuradas — o espaço para ligar está pronto.'}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="admin-card">
+        <h2>Nova campanha</h2>
+        <form action={createWhatsappCampaignDraft}>
+          <fieldset>
+            <legend>Passo 1 — Quem recebe</legend>
+            <label>
+              Bairro <input name="neighborhood" placeholder="Ex.: Barra da Tijuca" />
+            </label>{' '}
+            <label>
+              Estágio do lead{' '}
+              <select name="status" defaultValue="">
+                <option value="">Todos os estágios</option>
+                {leadStatuses.map((item) => (
+                  <option key={item} value={item}>
+                    {statusLabel(item)}
+                  </option>
+                ))}
+              </select>
+            </label>{' '}
+            <label>
+              De onde veio{' '}
+              <select name="channel" defaultValue="">
+                <option value="">Todas as origens</option>
+                <option value="organic">Busca orgânica</option>
+                <option value="campaign">Anúncio ou campanha</option>
+                <option value="direct">Direto ou não identificado</option>
+              </select>
+            </label>{' '}
+            <label>
+              Campanha de origem <input name="campaign" />
+            </label>{' '}
+            <label>
+              Busca (nome, telefone ou e-mail) <input name="q" />
+            </label>
+            <p>Deixe tudo em branco para falar com a base inteira que pode receber.</p>
+          </fieldset>
+
+          <fieldset>
+            <legend>Passo 2 — A mensagem</legend>
+            <label>
+              Nome da campanha (só para você identificar){' '}
+              <input name="name" required maxLength={200} />
+            </label>{' '}
+            <label>
+              Modo de envio{' '}
+              <select name="mode" required>
+                {WHATSAPP_MODE_INFO.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Mensagem (use {'{{primeiro_nome}}'}, {'{{nome}}'} e {'{{bairro}}'} para personalizar)
+              <textarea name="message" required rows={6} cols={80} />
+            </label>
+            <label>
+              Foto ou vídeo (link https, opcional — com mídia, a mensagem vira a legenda){' '}
+              <input name="mediaUrl" maxLength={1000} />
+            </label>{' '}
+            <label>
+              Máximo de mensagens por dia{' '}
+              <input name="dailyCap" type="number" min={1} defaultValue={50} />
+            </label>{' '}
+            <label>
+              Espera entre uma mensagem e outra (segundos){' '}
+              <input name="spacingSeconds" type="number" min={0} max={3600} defaultValue={30} />
+            </label>
+            <label>
+              <input type="checkbox" name="riskAccepted" /> No modo sem API oficial, li e aceito o
+              risco: o número pode ser banido, por isso o disparo é aos poucos. (Obrigatório nesse
+              modo.)
+            </label>
+            <p>
+              Horário para iniciar conversa: segunda a sábado, das 9h às 19h — nunca domingo. Um
+              cliente, um número: a campanha usa sempre o número dela, nunca outro.
+            </p>
+          </fieldset>
+
+          <button type="submit" className="btn">
+            Criar rascunho
+          </button>
+          <p>Criar o rascunho não envia nada. Depois é só preparar a fila no passo 4.</p>
+        </form>
+      </section>
+
+      <section className="admin-card">
+        <h2>Passo 3 — Prévia da mensagem</h2>
+        <p>É assim que a mensagem chega para o cliente (exemplo com uma cliente fictícia):</p>
+        <p className="mode-card">{previewExample}</p>
+        {campaigns[0] && <p>Prévia da campanha mais recente: {campaigns[0].name}.</p>}
+      </section>
+
+      <section className="admin-card">
+        <h2>Passo 4 — Suas campanhas e a fila</h2>
         {campaigns.length === 0 ? (
-          <p>Nenhuma campanha ainda. Crie a primeira no formulário abaixo.</p>
+          <p>Nenhuma campanha ainda. Crie a primeira no formulário acima.</p>
         ) : (
           <div className="table-wrap">
             <table className="table">
@@ -121,7 +234,9 @@ export default async function Page({
                       {c.status === 'DRAFT' && (
                         <form action={prepareWhatsappCampaignQueue}>
                           <input type="hidden" name="campaignId" value={c.id} />
-                          <button type="submit">Preparar fila</button>
+                          <button type="submit" className="btn">
+                            Preparar fila
+                          </button>
                         </form>
                       )}
                     </td>
@@ -131,68 +246,6 @@ export default async function Page({
             </table>
           </div>
         )}
-      </section>
-
-      <section className="admin-card">
-        <h2>Nova campanha (rascunho)</h2>
-        <form action={createWhatsappCampaignDraft}>
-          <label>
-            Nome da campanha <input name="name" required maxLength={200} />
-          </label>{' '}
-          <label>
-            Modo{' '}
-            <select name="mode" required>
-              {WHATSAPP_MODE_INFO.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-          </label>{' '}
-          <label>
-            Teto diário <input name="dailyCap" type="number" min={1} defaultValue={50} />
-          </label>{' '}
-          <label>
-            Espaçamento entre envios (segundos){' '}
-            <input name="spacingSeconds" type="number" min={0} max={3600} defaultValue={30} />
-          </label>{' '}
-          <label>
-            Foto/vídeo (URL https, opcional) <input name="mediaUrl" maxLength={1000} />
-          </label>
-          <label>
-            Mensagem (use {'{{primeiro_nome}}'}, {'{{nome}}'} e {'{{bairro}}'}; com mídia, vira a
-            legenda)
-            <textarea name="message" required rows={6} cols={80} />
-          </label>
-          <label>
-            <input type="checkbox" name="riskAccepted" /> Li o aviso de risco do modo sem API
-            oficial e aceito: o risco de banimento do número é maior e o disparo deve ser aos
-            poucos. (Obrigatório nesse modo.)
-          </label>
-          <fieldset>
-            <legend>Segmento (mesmos filtros da lista de leads)</legend>
-            <label>
-              Bairro <input name="neighborhood" />
-            </label>{' '}
-            <label>
-              Situação <input name="status" />
-            </label>{' '}
-            <label>
-              De onde veio <input name="channel" />
-            </label>{' '}
-            <label>
-              Campanha <input name="campaign" />
-            </label>{' '}
-            <label>
-              Busca <input name="q" />
-            </label>
-          </fieldset>
-          <button type="submit">Criar rascunho</button>
-          <p>
-            Criar o rascunho não envia nada. Um cliente, um número: a campanha usa sempre o número
-            conferido dela, nunca outro.
-          </p>
-        </form>
       </section>
     </main>
   );

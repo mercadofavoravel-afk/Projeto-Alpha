@@ -382,9 +382,9 @@ export default function DiscoveryPage() {
 
   return (
     <>
-      <div className="eyebrow">Inteligência de mercado</div>
+      <div className="eyebrow">Produtos e conteúdo</div>
 
-      <h1>Fila de Discovery</h1>
+      <h1>Novos empreendimentos para revisar</h1>
 
       <p className="intro">
         Revise os links encontrados nas fontes monitoradas. Importar um link nesta fila guarda a

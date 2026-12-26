@@ -72,7 +72,7 @@ export default async function LeadKanbanPage({
       <div className="eyebrow">CRM</div>
       <div className="head">
         <div>
-          <h1>Quadro comercial</h1>
+          <h1>Funil de vendas</h1>
           <p>Todos os leads da sua carteira, com navegação independente em cada estágio.</p>
         </div>
 

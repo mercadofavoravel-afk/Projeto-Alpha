@@ -53,15 +53,20 @@ async function validManager(id: string | null) {
   );
 }
 
-function done(result: string): never {
+function done(result: string, base = '/admin/usuarios'): never {
   revalidatePath('/admin/usuarios');
-  redirect(`/admin/usuarios?result=${result}`);
+  if (base !== '/admin/usuarios') revalidatePath(base);
+  redirect(`${base}?result=${result}`);
 }
 
 export async function createEmployee(formData: FormData) {
   const actor = await requireRole(['ADMIN', 'DIRECTOR']);
+  // Cadastro feito a partir da área Profissionais volta para ela; o padrão
+  // (tela de Usuários) não muda.
+  const back =
+    formData.get('returnTo') === 'profissionais' ? '/admin/profissionais' : '/admin/usuarios';
   const routing = parseRegions(formData);
-  if (!routing.success) done('routing');
+  if (!routing.success) done('routing', back);
   const parsed = createSchema.safeParse({
     name: formData.get('name'),
     email: formData.get('email'),
@@ -72,13 +77,13 @@ export async function createEmployee(formData: FormData) {
     serviceRegions: routing.data,
     managerId: parseManagerId(formData.get('managerId')),
   });
-  if (!parsed.success) done('invalid');
+  if (!parsed.success) done('invalid', back);
 
   const { name, email, role, password, acceptsLeads, leadCapacity, serviceRegions, managerId } =
     parsed.data;
-  if (!canManageEmployeeRole(actor.role, role)) done('invalid');
-  if (role === 'CONSULTANT' && !(await validManager(managerId))) done('invalid');
-  if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) done('email-unavailable');
+  if (!canManageEmployeeRole(actor.role, role)) done('invalid', back);
+  if (role === 'CONSULTANT' && !(await validManager(managerId))) done('invalid', back);
+  if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) done('email-unavailable', back);
   const initialPassword = password || randomBytes(24).toString('base64url');
   const passwordHash = await bcrypt.hash(initialPassword, 12);
   let createdId: string;
@@ -110,7 +115,7 @@ export async function createEmployee(formData: FormData) {
     });
   } catch (cause) {
     if (cause instanceof Prisma.PrismaClientKnownRequestError && cause.code === 'P2002')
-      done('duplicate');
+      done('duplicate', back);
     throw cause;
   }
   let emailAccepted = false;
@@ -137,7 +142,7 @@ export async function createEmployee(formData: FormData) {
       },
     })
     .catch(() => undefined);
-  done(emailAccepted ? 'created' : 'created-email-failed');
+  done(emailAccepted ? 'created' : 'created-email-failed', back);
 }
 
 export async function updateEmployee(formData: FormData) {

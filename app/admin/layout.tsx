@@ -45,21 +45,25 @@ function AdminLinks({ role }: { role: UserRole }) {
             <Link href="/admin/leads/entrada">Cadastrar e importar leads</Link>
           )}
           {hasPermission(role, 'crm:manage') && (
-            <Link href="/admin/campanhas-email">Disparador de e-mail</Link>
+            <Link href="/admin/campanhas-email">Campanhas de e-mail</Link>
           )}
-          {hasPermission(role, 'crm:manage') && <Link href="/admin/painel-ia">Painel de IA</Link>}
-          {hasPermission(role, 'crm:manage') && <Link href="/admin/sdr-voz">SDR de voz</Link>}
           {hasPermission(role, 'crm:manage') && (
-            <Link href="/admin/disparador-whatsapp">Disparador de WhatsApp</Link>
+            <Link href="/admin/disparador-whatsapp">Campanhas de WhatsApp</Link>
+          )}
+          {hasPermission(role, 'crm:manage') && (
+            <Link href="/admin/sdr-voz">Ligações por voz (SDR)</Link>
+          )}
+          {hasPermission(role, 'crm:manage') && (
+            <Link href="/admin/painel-ia">IA: chaves e provedores</Link>
           )}
           <Link href="/admin/leads/kanban">Funil de vendas</Link>
 
           <Link href="/admin/agenda">Agenda e próximas ações</Link>
           {['ADMIN', 'DIRECTOR', 'MANAGER', 'CONSULTANT'].includes(role) && (
-            <Link href="/admin/roleta">Fila de atendimento</Link>
+            <Link href="/admin/roleta">Distribuição de leads</Link>
           )}
           {['ADMIN', 'DIRECTOR', 'MANAGER'].includes(role) && (
-            <Link href="/admin/equipe">Equipe comercial</Link>
+            <Link href="/admin/profissionais">Profissionais</Link>
           )}
         </>
       )}
@@ -73,7 +77,7 @@ function AdminLinks({ role }: { role: UserRole }) {
 
           <Link href="/admin/incorporadoras">Incorporadoras</Link>
 
-          <Link href="/admin/fontes">Fontes de material</Link>
+          <Link href="/admin/fontes">Fontes de lançamentos</Link>
 
           <Link href="/admin/discovery">Novos empreendimentos</Link>
 
@@ -89,9 +93,11 @@ function AdminLinks({ role }: { role: UserRole }) {
       {hasPermission(role, 'media:write') && (
         <>
           <div className="nexus-nav-group">Materiais</div>
-          <Link href="/admin/acervo">Acervo de materiais</Link>
+          <Link href="/admin/acervo">Materiais por incorporadora</Link>
 
           <Link href="/admin/midia">Fotos e vídeos</Link>
+
+          <Link href="/admin/books">Enviar book (PDF)</Link>
         </>
       )}
 
@@ -102,11 +108,9 @@ function AdminLinks({ role }: { role: UserRole }) {
             <>
               <Link href="/admin/seo">Busca no Google (SEO)</Link>
 
-              <Link href="/admin/canais">Canais que trazem leads</Link>
+              <Link href="/admin/analytics">Desempenho do site</Link>
 
-              <Link href="/admin/analytics">Relatórios</Link>
-
-              <Link href="/admin/recomendacoes">Sugestões de melhoria</Link>
+              <Link href="/admin/recomendacoes">Perfis de recomendação</Link>
             </>
           )}
 
@@ -118,10 +122,7 @@ function AdminLinks({ role }: { role: UserRole }) {
 
       <div className="nexus-nav-group">Configurações</div>
       {hasPermission(role, 'users:manage') && (
-        <>
-          <Link href="/admin/usuarios">Equipe e acessos</Link>
-          <Link href="/admin/integracoes">Integrações de leads</Link>
-        </>
+        <Link href="/admin/integracoes">Integrações de leads</Link>
       )}
       <Link href="/admin/minha-conta">Minha conta e segurança</Link>
     </>

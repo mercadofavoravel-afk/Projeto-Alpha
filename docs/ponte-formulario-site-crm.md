@@ -18,7 +18,7 @@ Authorization: Bearer <SITE_FORM_WEBHOOK_SECRET>
   lugares apenas: env de produção na Vercel e a constante do snippet PHP
   no site (servidor — nunca em JavaScript de página, nunca na URL).
 - Sem a env configurada, o receptor responde `503 Integração não
-  configurada` — ou seja, o código pode ir ao ar antes do segredo existir,
+configurada` — ou seja, o código pode ir ao ar antes do segredo existir,
   sem receber nada.
 
 ## Payload (contrato)
@@ -32,8 +32,8 @@ Authorization: Bearer <SITE_FORM_WEBHOOK_SECRET>
   "origin_url": "https://imoveisdealtopadraorio.com.br/colecao-leblon/",
   "neighborhood": "Leblon",
   "answers": {
-    "p1_avanco":    { "points": 50, "label": "De imediato" },
-    "p2_valor":     { "points": 28, "label": "De R$ 3 a R$ 5 milhões" },
+    "p1_avanco": { "points": 50, "label": "De imediato" },
+    "p2_valor": { "points": 28, "label": "De R$ 3 a R$ 5 milhões" },
     "p3_tipologia": { "points": 10, "label": "3 quartos" },
     "p4_pagamento": { "points": 15, "label": "Recursos próprios" }
   },
